@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pnpm create thats-your-cue my-app [--template 0.0.1] [--name …] [--description …] [--url …] [--yes]
+// pnpm create thats-your-cue my-app [--template 0.0.1] [--name …] [--description …] [--url …] [--style …] [--yes]
 //
 // Downloads the template/ folder of a thats-your-cue release into a new
 // directory, then runs the template's own `scripts/make-it-yours.mjs` there. All setup lives in that
@@ -24,6 +24,7 @@ Options:
   --name <name>         Site name (default: the directory name)
   --description <text>  One-line description
   --url <url>           Public address, including any subpath
+  --style <style>       shadcn/ui style, such as mira (default: the template's)
   -y, --yes             Don't ask; use defaults for anything not given
   -h, --help            Show this help`;
 
@@ -41,6 +42,7 @@ try {
       name: { type: "string" },
       description: { type: "string" },
       url: { type: "string" },
+      style: { type: "string" },
       yes: { type: "boolean", short: "y", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -130,13 +132,15 @@ if (source) {
 // 4. Hand over to the template's own setup.
 const script = path.join(target, "scripts", "make-it-yours.mjs");
 if (!existsSync(script)) fail(`the template in ${dir} has no scripts/make-it-yours.mjs.`);
-const passed = ["name", "description", "url"].flatMap((key) =>
+const passed = ["name", "description", "url", "style"].flatMap((key) =>
   flags[key] === undefined ? [] : [`--${key}`, flags[key]],
 );
 if (flags.yes) passed.push("--yes");
 const setup = spawnSync(process.execPath, [script, ...passed], { cwd: target, stdio: "inherit" });
 if (setup.status !== 0) {
-  fail(`setup didn't finish. The files are in ${dir}: fix the problem and run pnpm make-it-yours there.`);
+  fail(
+    `setup didn't finish. The files are in ${dir}: fix the problem and run pnpm make-it-yours there.`,
+  );
 }
 
 console.log(`Start with: cd ${dir}`);

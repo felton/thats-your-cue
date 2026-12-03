@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // Turns a fresh copy of the thats-your-cue template into your own project, then
 // deletes itself. No dependencies, so it runs before `pnpm install`.
-// Usage: pnpm make-it-yours [--name "Bakery Co"] [--description "…"] [--url https://…] [--yes]
+// Usage: pnpm make-it-yours [--name "Bakery Co"] [--description "…"] [--url https://…]
+//                           [--style mira] [--yes]
 //
 // Missing values are asked for in a terminal. With --yes, or without a terminal
-// (agents, CI), the name defaults to the directory name and the rest to empty.
+// (agents, CI), the name defaults to the directory name, the style to the
+// template's own, and the rest to empty. A different style is applied after
+// install with `pnpm restyle <style>`, which needs the network.
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -15,6 +18,7 @@ const { values: flags } = parseArgs({
     name: { type: "string" },
     description: { type: "string" },
     url: { type: "string" },
+    style: { type: "string" },
     yes: { type: "boolean", short: "y", default: false },
   },
 });
@@ -31,8 +35,17 @@ if (!existsSync("app/lib/site.ts")) {
   fail("run this from the project root.");
 }
 
+// shadcn/ui styles that scripts/restyle.mjs can switch to.
+const STYLES = ["vega", "nova", "maia", "lyra", "mira", "luma", "rhea", "sera"];
+const templateStyle = JSON.parse(readFileSync("components.json", "utf8")).style.split("-").pop();
+
 // 1. Ask for whatever the flags didn't give.
-const defaults = { name: path.basename(process.cwd()), description: "", url: "" };
+const defaults = {
+  name: path.basename(process.cwd()),
+  description: "",
+  url: "",
+  style: templateStyle,
+};
 const answers = { ...flags };
 if (!flags.yes && process.stdin.isTTY) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -44,15 +57,20 @@ if (!flags.yes && process.stdin.isTTY) {
   await ask("name", "Site name");
   await ask("description", "One-line description");
   await ask("url", "Public URL, if you know it (leave empty for now)");
+  await ask("style", `Component style: ${STYLES.join(", ")}`);
   rl.close();
 }
 const name = (answers.name ?? defaults.name).trim();
 const description = (answers.description ?? defaults.description).trim();
 const url = (answers.url ?? defaults.url).trim().replace(/\/$/, "");
+const style = (answers.style ?? defaults.style).trim().toLowerCase();
 
 if (!name) fail("the name can't be empty.");
 if (url && !/^https?:\/\/[^/\s]+/.test(url)) {
   fail(`the URL must be a full address like https://example.com, not "${url}".`);
+}
+if (!STYLES.includes(style)) {
+  fail(`the style must be one of ${STYLES.join(", ")}, not "${style}".`);
 }
 
 // The package manager that ran this (or `create`), for the commands printed
@@ -123,7 +141,7 @@ console.log(`
 ${name} is yours (from thats-your-cue v${templateVersion}).
 
 Next:
-  ${pm} install && ${run} dev
+  ${pm} install && ${style === templateStyle ? "" : `${run} restyle ${style} && `}${run} dev
   - Swap the hero image and its credit in app/welcome/welcome.tsx
   - Replace the favicon: edit assets/favicon-tile.svg, then ${run} favicon
   - For automated releases, allow GitHub Actions to create pull requests

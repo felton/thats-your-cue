@@ -36,18 +36,19 @@ pnpm is recommended, and it's what CI, the Dockerfile and the lockfile use. npm,
 
 ## Scripts
 
-| Command            | What it does                                   |
-| ------------------ | ---------------------------------------------- |
-| `pnpm dev`         | Dev server at `http://localhost:5173`          |
-| `pnpm build`       | Production build to `build/` (Node server)     |
-| `pnpm start`       | Serve the production build                     |
-| `pnpm build:spa`   | Static SPA build to `build/client`, no server  |
-| `pnpm preview:spa` | Serve the SPA build at `http://localhost:4173` |
-| `pnpm fmt`         | Format everything                              |
-| `pnpm test`        | Run the tests once (`pnpm vitest` to watch)    |
-| `pnpm check`       | Format check, lint, typecheck and tests        |
-| `pnpm typecheck`   | Generate route types and run `tsc`             |
-| `pnpm favicon`     | Rebuild `public/favicon.ico` from its SVG      |
+| Command                | What it does                                   |
+| ---------------------- | ---------------------------------------------- |
+| `pnpm dev`             | Dev server at `http://localhost:5173`          |
+| `pnpm build`           | Production build to `build/` (Node server)     |
+| `pnpm start`           | Serve the production build                     |
+| `pnpm build:spa`       | Static SPA build to `build/client`, no server  |
+| `pnpm preview:spa`     | Serve the SPA build at `http://localhost:4173` |
+| `pnpm fmt`             | Format everything                              |
+| `pnpm test`            | Run the tests once (`pnpm vitest` to watch)    |
+| `pnpm check`           | Format check, lint, typecheck and tests        |
+| `pnpm typecheck`       | Generate route types and run `tsc`             |
+| `pnpm favicon`         | Rebuild `public/favicon.ico` from its SVG      |
+| `pnpm restyle <style>` | Switch the shadcn/ui style, such as `mira`     |
 
 `pnpm check` is the same command CI runs. With another package manager, run the same scripts with `npm run`, `yarn` or `bun run`.
 
@@ -57,6 +58,12 @@ pnpm is recommended, and it's what CI, the Dockerfile and the lockfile use. npm,
 2. Swap the hero image and its photographer credit.
 3. Add routes in `app/routes/` (register them in `app/routes.ts`) and components with `pnpm dlx shadcn@latest add <component>`.
 4. Replace the favicon. Edit `assets/favicon-tile.svg`, then run `pnpm favicon`.
+
+### Styles
+
+The components ship in shadcn/ui's boxy **Lyra** style. `pnpm restyle <style>` switches every component in `app/components/ui/` to another one: `vega` (classic shadcn/ui), `nova` (compact), `maia` (soft and roomy), `mira` (compact and rounded), `luma`, `rhea` or `sera`. Run it with no style to list them. It sets `style` in `components.json` and reinstalls the components from the shadcn registry, so it needs the network and an install. It changes the components' geometry only: colors, fonts and `app/app.css` stay as they are. Components you edited by hand are overwritten, so check the diff.
+
+To start with another style, pass `--style` to `create` or `make-it-yours` (`--style mira`), or answer its question. It prints the `restyle` command to run after `install`.
 
 For automated releases, turn on **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests**. Use [Conventional Commits](https://www.conventionalcommits.org/) and squash-merge PRs with a conventional title: `feat:` and `fix:` commits open a release PR, and merging it tags and publishes the release. If you don't want this, delete `.github/workflows/release-please.yml`.
 

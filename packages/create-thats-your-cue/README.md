@@ -15,13 +15,14 @@ It downloads the `template/` folder of the latest release into `my-app`, then ru
 
 ## Options
 
-| Option                 | Default            | Effect                                       |
-| ---------------------- | ------------------ | -------------------------------------------- |
-| `--template <version>` | the latest release | Template release, such as `0.0.1`            |
-| `--name <name>`        | the directory name | Site name                                    |
-| `--description <text>` | empty              | One-line description                         |
-| `--url <url>`          | empty              | Public address, including any subpath        |
-| `-y`, `--yes`          |                    | Don't ask; use defaults for anything not given |
+| Option                 | Default            | Effect                                                                |
+| ---------------------- | ------------------ | --------------------------------------------------------------------- |
+| `--template <version>` | the latest release | Template release, such as `0.0.1`                                     |
+| `--name <name>`        | the directory name | Site name                                                             |
+| `--description <text>` | empty              | One-line description                                                  |
+| `--url <url>`          | empty              | Public address, including any subpath                                 |
+| `--style <style>`      | the template's     | shadcn/ui style, such as `mira`. Applied after install with `restyle` |
+| `-y`, `--yes`          |                    | Don't ask; use defaults for anything not given                        |
 
 For coding agents and CI, pass the values and `--yes`:
 

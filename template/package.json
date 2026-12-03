@@ -18,6 +18,7 @@
     "test": "vitest run",
     "check": "oxfmt --check && oxlint && react-router typegen && tsc && vitest run",
     "favicon": "sh scripts/favicon.sh",
+    "restyle": "node scripts/restyle.mjs",
     "make-it-yours": "node scripts/make-it-yours.mjs"
   },
   "dependencies": {
