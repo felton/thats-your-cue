@@ -33,12 +33,23 @@ const run = (args, env = {}) =>
 
 test("copies the template and passes flags to make-it-yours", () => {
   const target = path.join(tmp(), "bakery");
-  const result = run(["--name", "Bakery Co", "--url", "https://example.com", "--yes", target], {
-    CREATE_TYC_SOURCE: fakeTemplate(),
-  });
+  const result = run(
+    ["--name", "Bakery Co", "--url", "https://example.com", "--style", "mira", "--yes", target],
+    {
+      CREATE_TYC_SOURCE: fakeTemplate(),
+    },
+  );
   assert.equal(result.status, 0, result.stderr);
   const args = JSON.parse(readFileSync(path.join(target, "args.json"), "utf8"));
-  assert.deepEqual(args, ["--name", "Bakery Co", "--url", "https://example.com", "--yes"]);
+  assert.deepEqual(args, [
+    "--name",
+    "Bakery Co",
+    "--url",
+    "https://example.com",
+    "--style",
+    "mira",
+    "--yes",
+  ]);
 });
 
 test("refuses a directory that isn't empty", () => {
