@@ -1,6 +1,6 @@
 {
   "name": "create-thats-your-cue",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Start a new project from the That's your cue template: pnpm create thats-your-cue my-app",
   "keywords": [
     "create",
