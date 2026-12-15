@@ -26,7 +26,7 @@ The pnpm version is pinned once, in `packageManager` in `template/package.json`.
 - **`docs/`** follows `docs/AGENTS.md`. It vendors template code from a `template-v…` tag with `pnpm sync:template`, never from `../template` directly.
 - **`packages/create-thats-your-cue/`**: one file, `index.mjs`, with no dependencies (`node:` built-ins only).
   - Keep setup logic out of it. The CLI finds the newest `template-v…` release, downloads the repo tarball, copies its `template/` folder, and runs that release's `scripts/make-it-yours.mjs`. Changes to what setting up a project means belong in `template/scripts/make-it-yours.mjs`.
-  - Flags are passed through to make-it-yours (`--name`, `--description`, `--url`, `--yes`). A new template flag needs adding to `parseArgs` and the pass-through list.
+  - Flags are passed through to make-it-yours (`--name`, `--description`, `--url`, `--style`, `--preset`, `--yes`). A new template flag needs adding to `parseArgs` and the pass-through list.
   - Tests: `node --test` runs the CLI as a child process with `CREATE_TYC_SOURCE` pointing at a fake template. CI also creates a project from the real `template/` folder on Linux and Windows.
   - CI's `create-from-release` job runs this commit's CLI against the **latest released** template, the way users get it. It fails when the CLI needs a template change that hasn't been released yet: keep the CLI compatible with the latest template release, or merge the release PR. That's a real failure, not flakiness: `npx create-thats-your-cue` fails the same way until the release.
 

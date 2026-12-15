@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pnpm create thats-your-cue my-app [--template 0.0.1] [--name …] [--description …] [--url …] [--style …] [--yes]
+// pnpm create thats-your-cue my-app [--template 0.0.1] [--name …] [--description …] [--url …] [--style …] [--preset …] [--yes]
 //
 // Downloads the template/ folder of a thats-your-cue release into a new
 // directory, then runs the template's own `scripts/make-it-yours.mjs` there. All setup lives in that
@@ -25,6 +25,7 @@ Options:
   --description <text>  One-line description
   --url <url>           Public address, including any subpath
   --style <style>       shadcn/ui style, such as mira (default: the template's)
+  --preset <code>       shadcn/ui preset code from ui.shadcn.com/create (style, colors, fonts)
   -y, --yes             Don't ask; use defaults for anything not given
   -h, --help            Show this help`;
 
@@ -43,6 +44,7 @@ try {
       description: { type: "string" },
       url: { type: "string" },
       style: { type: "string" },
+      preset: { type: "string" },
       yes: { type: "boolean", short: "y", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -132,7 +134,7 @@ if (source) {
 // 4. Hand over to the template's own setup.
 const script = path.join(target, "scripts", "make-it-yours.mjs");
 if (!existsSync(script)) fail(`the template in ${dir} has no scripts/make-it-yours.mjs.`);
-const passed = ["name", "description", "url", "style"].flatMap((key) =>
+const passed = ["name", "description", "url", "style", "preset"].flatMap((key) =>
   flags[key] === undefined ? [] : [`--${key}`, flags[key]],
 );
 if (flags.yes) passed.push("--yes");

@@ -6,14 +6,15 @@ Template docs (for reference, not part of this project): https://felton.github.i
 
 ## Commands
 
-| Command                | What it does                                           |
-| ---------------------- | ------------------------------------------------------ |
-| `pnpm dev`             | Dev server                                             |
-| `pnpm build`           | Production build                                       |
-| `pnpm fmt`             | Format files in place (oxfmt)                          |
-| `pnpm check`           | Format check, lint, typecheck, tests                   |
-| `pnpm typecheck`       | Generate route types and run `tsc`                     |
-| `pnpm restyle <style>` | Switch the shadcn/ui style (`pnpm restyle` lists them) |
+| Command                        | What it does                                            |
+| ------------------------------ | ------------------------------------------------------- |
+| `pnpm dev`                     | Dev server                                              |
+| `pnpm build`                   | Production build                                        |
+| `pnpm fmt`                     | Format files in place (oxfmt)                           |
+| `pnpm check`                   | Format check, lint, typecheck, tests                    |
+| `pnpm typecheck`               | Generate route types and run `tsc`                      |
+| `pnpm restyle <style>`         | Switch the shadcn/ui style (`pnpm restyle` lists them)  |
+| `pnpm restyle --preset <code>` | Apply a shadcn/ui preset (style, colors, fonts, radius) |
 
 **Run `pnpm check` before you consider a task done. It must pass.** CI runs the same command.
 
@@ -43,7 +44,7 @@ Don't reinstall, reconfigure or replace these:
 ## Skills
 
 - `.agents/skills/react-router/` is React Router's official agent skill: mode-specific guidance and references. Read its `SKILL.md` before changing routes, loaders/actions, data loading, or SSR/SPA/pre-render settings. This app uses **Framework mode**.
-- `.agents/skills/shadcn/` is shadcn/ui's official agent skill. Read its `SKILL.md` before adding, composing or restyling components. This project uses the **Base UI** variant, in the style named in `components.json` (`base-lyra` unless it was restyled). To change the style, run `pnpm restyle <style>` rather than editing components by hand.
+- `.agents/skills/shadcn/` is shadcn/ui's official agent skill. Read its `SKILL.md` before adding, composing or restyling components. This project uses the **Base UI** variant, in the style named in `components.json` (`base-lyra` unless it was restyled). To change the style, run `pnpm restyle <style>` rather than editing components by hand. For a preset code from ui.shadcn.com/create, run `pnpm restyle --preset <code>` (add `--only theme,font` to keep the components); `pnpm restyle --reset` restores the template's look. For anything a preset doesn't cover, such as a brand palette or custom spacing, edit the tokens in `app/app.css`.
 - `.claude/skills` is a symlink to `.agents/skills`, so Claude Code loads them automatically. Add skills to `.agents/skills/`.
 
 ## Conventions
@@ -84,7 +85,7 @@ Copy `.env.example` to `.env`. `SPA=true` builds a static single-page app instea
 
 ## Working from a brief
 
-- If `scripts/make-it-yours.mjs` exists, this is a fresh copy of the template: run `pnpm make-it-yours --name "…" --description "…" --yes` first (add `--url` if the brief gives a public address, and `--style` if it names a shadcn/ui style). After `pnpm install`, run any `restyle` command it prints.
+- If `scripts/make-it-yours.mjs` exists, this is a fresh copy of the template: run `pnpm make-it-yours --name "…" --description "…" --yes` first (add `--url` if the brief gives a public address, `--style` if it names a shadcn/ui style, or `--preset` if it gives a preset code). After `pnpm install`, run any `restyle` command it prints.
 - Data, auth and storage aren't included. Choose them to the brief's spec, using the React Router skill for loaders, actions, sessions and forms.
 - One check-in with the engineer is fine. If the brief leaves out both a data, auth or storage choice and a public address, ask about the data, auth or storage choice. `site.url` can stay empty.
 
