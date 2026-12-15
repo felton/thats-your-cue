@@ -52,6 +52,16 @@ test("copies the template and passes flags to make-it-yours", () => {
   ]);
 });
 
+test("passes --preset to make-it-yours", () => {
+  const target = path.join(tmp(), "bakery");
+  const result = run(["--preset", "bdyfZVVvU", "--yes", target], {
+    CREATE_TYC_SOURCE: fakeTemplate(),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const args = JSON.parse(readFileSync(path.join(target, "args.json"), "utf8"));
+  assert.deepEqual(args, ["--preset", "bdyfZVVvU", "--yes"]);
+});
+
 test("refuses a directory that isn't empty", () => {
   const target = tmp();
   writeFileSync(path.join(target, "keep.txt"), "");
