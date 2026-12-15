@@ -81,7 +81,7 @@ if (!STYLES.includes(style)) {
 if (preset && flags.style !== undefined) {
   fail("pass --style or --preset, not both: a preset includes its own style.");
 }
-if (preset && !/^[A-Za-z0-9-]+$/.test(preset) && !/^https:\/\//.test(preset)) {
+if (preset && !/^[A-Za-z0-9-]+$/.test(preset) && !preset.startsWith("https://")) {
   fail(`"${preset}" isn't a preset code, name or URL.`);
 }
 

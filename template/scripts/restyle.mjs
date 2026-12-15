@@ -16,6 +16,7 @@
 // leaves the components alone. Both need the network and installed dependencies.
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { parseArgs } from "node:util";
 
 const STYLES = {
@@ -74,14 +75,26 @@ if (flags.help) {
 // which spawn can only start through a shell.
 const npx = (args) =>
   spawnSync("npx", args, { stdio: "inherit", shell: process.platform === "win32" }).status === 0;
-// The registry's files aren't in this project's format.
-const format = () => npx(["oxfmt", UI_DIR, "components.json", "app/app.css"]);
+// The registry's files aren't in this project's format, and shadcn also
+// rewrites files outside app/components/ui (app/lib/utils.ts, for one).
+const format = () => npx(["oxfmt"]);
+// `shadcn apply` adds "use client" to some components even with rsc: false.
+// This app has no React Server Components, so the line means nothing here.
+const stripUseClient = () => {
+  for (const file of readdirSync(UI_DIR)) {
+    if (!file.endsWith(".tsx")) continue;
+    const target = path.join(UI_DIR, file);
+    const source = readFileSync(target, "utf8");
+    const stripped = source.replace(/^["']use client["'];?\n+/, "");
+    if (stripped !== source) writeFileSync(target, stripped);
+  }
+};
 
 const preset = flags.reset ? TEMPLATE_PRESET : flags.preset;
 if (preset !== undefined) {
   if (positionals.length > 0) fail("pass a style or --preset, not both.");
   if (flags.reset && flags.preset) fail("pass --preset or --reset, not both.");
-  if (!/^[A-Za-z0-9-]+$/.test(preset) && !/^https:\/\//.test(preset)) {
+  if (!/^[A-Za-z0-9-]+$/.test(preset) && !preset.startsWith("https://")) {
     fail(`"${preset}" isn't a preset code, name or URL.`);
   }
   if (flags.only !== undefined && !/^(theme|font)(,(theme|font))?$/.test(flags.only)) {
@@ -95,9 +108,11 @@ if (preset !== undefined) {
         "  git restore . undoes them.",
     );
   }
+  stripUseClient();
   format();
   console.log(`
 Applied ${preset}. ${flags.only ? "Components are unchanged." : "Components you edited by hand were overwritten."}
+A preset can add font or icon packages: remove the ones nothing imports any more.
 Check the diff before committing. pnpm restyle --reset goes back to the template's look.`);
   process.exit(0);
 }

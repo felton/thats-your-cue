@@ -6,15 +6,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Native UI (scrollbars, form controls) follows the active theme, not just the OS. */
 :root {
+  /* Native UI (scrollbars, form controls) follows the active theme, not just the OS. */
   color-scheme: light;
-}
-:root.dark {
-  color-scheme: dark;
-}
-
-:root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -50,6 +44,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
