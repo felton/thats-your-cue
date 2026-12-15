@@ -94,6 +94,7 @@ The dev server runs at `http://localhost:5173`.
 | `pnpm check`       | Format check, lint, typecheck and tests        |
 | `pnpm typecheck`   | Generate route types and run `tsc`             |
 | `pnpm favicon`     | Rebuild `public/favicon.ico` from its SVG      |
+| `pnpm restyle`     | Switch the shadcn/ui style or apply a preset   |
 
 `pnpm check` is the same command CI runs. Run it before calling anything done. With another package manager, run the same scripts with `npm run`, `yarn` or `bun run`.
 
@@ -124,11 +125,12 @@ You can set `SPA` three ways: `pnpm build:spa` for one build, `SPA=true pnpm bui
 
 `create` does the first step for you. If it stops partway, run it yourself in the project:
 
-1. Run `node scripts/make-it-yours.mjs` (or `pnpm make-it-yours`). It needs no install first, and takes the same `--name`, `--description`, `--url` and `--yes` options. It:
+1. Run `node scripts/make-it-yours.mjs` (or `pnpm make-it-yours`). It needs no install first, and takes the same `--name`, `--description`, `--url`, `--style`, `--preset` and `--yes` options. It:
    - sets the name, description and public URL in `app/lib/site.ts`, and the package name in `package.json`
    - resets versioning to `0.1.0` in `package.json` and `.release-please-manifest.json`, and deletes `CHANGELOG.md`, so release-please starts fresh
    - records the template release in `TEMPLATE_VERSION`
    - replaces the README, drops the setup notes from `AGENTS.md`, and deletes itself
+   - prints the `restyle` command to run after `install`, if you picked another style or a preset ([Wardrobe](/docs/wardrobe#styles-and-presets))
 2. Swap the hero image ([Wardrobe](/docs/wardrobe) has the details).
 3. Add routes and components ([Blocking](/docs/blocking) and [Props](/docs/props)).
 4. Replace the favicon. Edit `assets/favicon-tile.svg`, then run `pnpm favicon`.

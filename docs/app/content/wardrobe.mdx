@@ -25,6 +25,35 @@ Each token is set twice in `app/app.css`, once under `:root` and once under `.da
 
 To restyle the whole kit, edit the values. To add a token, add it to both blocks and map it in `@theme inline`, and a `bg-<name>` utility appears.
 
+## Styles and presets
+
+The template ships shadcn/ui's boxy **Lyra** style with neutral grays, an indigo accent, Inter for text and Noto Sans for headings. `pnpm restyle` changes that look in two ways. Both reinstall from the shadcn registry, so they need the network and an install, and both overwrite components you edited by hand. Check the diff before committing.
+
+**A style** is the components' geometry: padding, heights, corners and density. It lives in the component files, not in `app/app.css`. `pnpm restyle <style>` switches every component in `app/components/ui/` and leaves colors and fonts alone:
+
+| Style  | Look                                                 |
+| ------ | ---------------------------------------------------- |
+| `vega` | The classic shadcn/ui look                           |
+| `nova` | Reduced padding and margins, for compact layouts     |
+| `maia` | Soft and rounded, with generous spacing              |
+| `lyra` | Boxy and sharp. The template's default               |
+| `mira` | Compact, for dense interfaces, with rounded corners  |
+| `luma` | Rounded geometry, soft elevation, breathable layouts |
+| `rhea` | Luma, but more compact                               |
+| `sera` | Editorial and typographic                            |
+
+**A preset** is a style plus a theme: base color, accent color, body and heading fonts, radius and icon library. Build one at [ui.shadcn.com/create](https://ui.shadcn.com/create), copy its code, and apply it:
+
+```bash
+pnpm restyle --preset <code>                   # the whole look
+pnpm restyle --preset <code> --only theme,font # colors and fonts only
+pnpm restyle --reset                           # the template's look
+```
+
+`--only theme,font` leaves the components untouched. `--reset` applies the template's own preset, `bdyfZVVvU`. `--preset` runs `shadcn apply`, which rewrites the token blocks in `app/app.css` and adds any new font or icon package. `--reset` restores the look but doesn't uninstall what a preset added, so remove packages nothing imports any more. A preset doesn't cover everything: a brand palette or a custom `--spacing` is still an edit to the tokens above.
+
+To start a project in another look, pass `--style` or `--preset` to `pnpm create thats-your-cue`.
+
 ## Dark mode
 
 Dark mode is one `dark` class on `<html>`. There's no React provider or context.

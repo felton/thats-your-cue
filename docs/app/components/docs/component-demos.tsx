@@ -1,8 +1,26 @@
-import { Clapperboard, ChevronRight, Film, Inbox, Mic, Pause, Play, Square } from "lucide-react";
+import { Mic } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
-import { ButtonGroup } from "~/components/ui/button-group";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "~/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,32 +30,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "~/components/ui/empty";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "~/components/ui/item";
+import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from "~/components/ui/message-scroller";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -55,23 +49,10 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { Separator } from "~/components/ui/separator";
-import { Slider } from "~/components/ui/slider";
 import { Textarea } from "~/components/ui/textarea";
+import { toast, Toaster } from "~/components/ui/toast";
 
 const takes = { "1": "Take 1", "2": "Take 2", "3": "Take 3" };
-
-const log = [
-  "Slate: scene 4, take 1.",
-  "Rolling.",
-  "Speed.",
-  "Action.",
-  "Cut. Reset to one.",
-  "Back to first positions.",
-  "Rolling again.",
-  "Action.",
-  "Cut. Check the gate.",
-  "Gate's good. Moving on.",
-];
 
 /**
  * One demo per component the template ships, keyed by file name in
@@ -91,18 +72,39 @@ export const demos: Record<string, () => ReactNode> = {
       </Button>
     </div>
   ),
-  "button-group": () => (
-    <ButtonGroup aria-label="Transport">
-      <Button variant="outline" aria-label="Play">
-        <Play />
-      </Button>
-      <Button variant="outline" aria-label="Pause">
-        <Pause />
-      </Button>
-      <Button variant="outline" aria-label="Stop">
-        <Square />
-      </Button>
-    </ButtonGroup>
+  card: () => (
+    <Card className="w-full max-w-sm">
+      <CardHeader>
+        <CardTitle>Scene 4</CardTitle>
+        <CardDescription>Interior, diner, night. Three takes so far.</CardDescription>
+        <CardAction>
+          <Button variant="outline" size="sm">
+            Open
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent>Take 2 is circled. The boom dipped into frame on take 3.</CardContent>
+      <CardFooter>
+        <Button size="sm">Roll again</Button>
+      </CardFooter>
+    </Card>
+  ),
+  dialog: () => (
+    <Dialog>
+      <DialogTrigger render={<Button variant="outline" />}>Wrap the day</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Wrap for today?</DialogTitle>
+          <DialogDescription>
+            Everyone gets released. Tomorrow's call time stays 7 AM.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>Keep rolling</DialogClose>
+          <DialogClose render={<Button />}>That's a wrap</DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   ),
   "dropdown-menu": () => (
     <DropdownMenu>
@@ -120,60 +122,11 @@ export const demos: Record<string, () => ReactNode> = {
       </DropdownMenuContent>
     </DropdownMenu>
   ),
-  empty: () => (
-    <Empty className="border">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <Inbox />
-        </EmptyMedia>
-        <EmptyTitle>No takes yet</EmptyTitle>
-        <EmptyDescription>Roll camera to record the first one.</EmptyDescription>
-      </EmptyHeader>
-      <EmptyContent>
-        <Button size="sm">Roll camera</Button>
-      </EmptyContent>
-    </Empty>
-  ),
-  item: () => (
-    <ItemGroup className="w-full max-w-sm">
-      <Item variant="outline">
-        <ItemMedia variant="icon">
-          <Film />
-        </ItemMedia>
-        <ItemContent>
-          <ItemTitle>Scene 4, take 2</ItemTitle>
-          <ItemDescription>Circled. 1 min 42 s.</ItemDescription>
-        </ItemContent>
-        <ItemActions>
-          <Button variant="ghost" size="icon-sm" aria-label="Open">
-            <ChevronRight />
-          </Button>
-        </ItemActions>
-      </Item>
-    </ItemGroup>
-  ),
+  input: () => <Input className="max-w-sm" placeholder="Scene number" aria-label="Scene number" />,
   label: () => (
     <div className="flex w-full max-w-sm flex-col gap-2">
       <Label htmlFor="demo-notes">Script notes</Label>
       <Textarea id="demo-notes" placeholder="Labels name the field they sit next to." />
-    </div>
-  ),
-  "message-scroller": () => (
-    <div className="h-56 w-full max-w-sm border">
-      <MessageScrollerProvider defaultScrollPosition="end">
-        <MessageScroller>
-          <MessageScrollerViewport aria-label="Sound log">
-            <MessageScrollerContent className="gap-3 p-4">
-              {log.map((line, i) => (
-                <MessageScrollerItem key={i} messageId={String(i)} className="text-sm">
-                  {line}
-                </MessageScrollerItem>
-              ))}
-            </MessageScrollerContent>
-          </MessageScrollerViewport>
-          <MessageScrollerButton />
-        </MessageScroller>
-      </MessageScrollerProvider>
     </div>
   ),
   "navigation-menu": () => (
@@ -219,13 +172,16 @@ export const demos: Record<string, () => ReactNode> = {
       <span>Lighting</span>
     </div>
   ),
-  slider: () => (
-    <div className="flex w-full max-w-sm flex-col gap-3">
-      <Label>
-        <Clapperboard /> Boom level
-      </Label>
-      <Slider defaultValue={[60]} max={100} aria-label="Boom level" />
-    </div>
+  // The Toaster is mounted here for the demo. In an app it goes in app/root.tsx, once.
+  toast: () => (
+    <Toaster>
+      <Button
+        variant="outline"
+        onClick={() => toast.add({ title: "Take saved", description: "Scene 4, take 3." })}
+      >
+        Save the take
+      </Button>
+    </Toaster>
   ),
   textarea: () => <Textarea className="max-w-sm" placeholder="Continuity notes for scene 4…" />,
 };
