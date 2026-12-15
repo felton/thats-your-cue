@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/felton/thats-your-cue/compare/create-thats-your-cue-v0.1.0...create-thats-your-cue-v0.2.0) (2026-12-15)
+
+
+### Features
+
+* **template:** add restyle --preset and trim the shipped components ([#34](https://github.com/felton/thats-your-cue/issues/34)) ([d3a81f5](https://github.com/felton/thats-your-cue/commit/d3a81f51cbcb128e2fcac5c9d7d0b9ad47b1a64a))
+
 ## [0.1.0](https://github.com/felton/thats-your-cue/compare/create-thats-your-cue-v0.0.1...create-thats-your-cue-v0.1.0) (2026-12-03)
 
 
