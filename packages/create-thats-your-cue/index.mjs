@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pnpm create thats-your-cue my-app [--template 0.0.1] [--name …] [--description …] [--url …] [--style …] [--preset …] [--yes]
+// pnpm create thats-your-cue my-app [--template 0.0.1] [--name …] [--description …] [--url …] [--style …] [--preset …] [--workspace] [--yes]
 //
 // Downloads the template/ folder of a thats-your-cue release into a new
 // directory, then runs the template's own `scripts/make-it-yours.mjs` there. All setup lives in that
@@ -26,6 +26,7 @@ Options:
   --url <url>           Public address, including any subpath
   --style <style>       shadcn/ui style, such as mira (default: the template's)
   --preset <code>       shadcn/ui preset code from ui.shadcn.com/create (style, colors, fonts)
+  --workspace           Make a pnpm workspace (monorepo), with the app in apps/web
   -y, --yes             Don't ask; use defaults for anything not given
   -h, --help            Show this help`;
 
@@ -45,6 +46,7 @@ try {
       url: { type: "string" },
       style: { type: "string" },
       preset: { type: "string" },
+      workspace: { type: "boolean", default: false },
       yes: { type: "boolean", short: "y", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -56,6 +58,14 @@ const { values: flags, positionals } = args;
 if (flags.help) {
   console.log(usage);
   process.exit(0);
+}
+
+// npm doesn't support workspace:* and every package manager sets up
+// workspaces its own way, so a workspace is pnpm only. Plain `node` sets no
+// user agent and is let through.
+const agent = process.env.npm_config_user_agent;
+if (flags.workspace && agent && !agent.startsWith("pnpm/")) {
+  fail("--workspace needs pnpm. Run it with: pnpm create thats-your-cue --workspace");
 }
 
 // 1. Where to put it: an empty or new directory.
@@ -137,6 +147,7 @@ if (!existsSync(script)) fail(`the template in ${dir} has no scripts/make-it-you
 const passed = ["name", "description", "url", "style", "preset"].flatMap((key) =>
   flags[key] === undefined ? [] : [`--${key}`, flags[key]],
 );
+if (flags.workspace) passed.push("--workspace");
 if (flags.yes) passed.push("--yes");
 const setup = spawnSync(process.execPath, [script, ...passed], { cwd: target, stdio: "inherit" });
 if (setup.status !== 0) {
