@@ -118,7 +118,7 @@ jobs:
         run: |
           docker build -f apps/web/Dockerfile -t workspace-test .
           docker run -d --rm -p 3000:3000 --name workspace-test workspace-test
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:3000/ | grep -q "<title>Test Site"
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://localhost:3000/ | grep -q "<title>Test Site"
           docker stop workspace-test
 
   cli:
