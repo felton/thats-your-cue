@@ -2,12 +2,14 @@
 // Turns a fresh copy of the thats-your-cue template into your own project, then
 // deletes itself. No dependencies, so it runs before `pnpm install`.
 // Usage: pnpm make-it-yours [--name "Bakery Co"] [--description "…"] [--url https://…]
-//                           [--style mira | --preset <code>] [--yes]
+//                           [--style mira | --preset <code>] [--workspace] [--yes]
 //
 // Missing values are asked for in a terminal. With --yes, or without a terminal
 // (agents, CI), the name defaults to the directory name, the style to the
 // template's own, and the rest to empty. A different style or a preset is
 // applied after install with `pnpm restyle`, which needs the network.
+// --workspace makes a pnpm workspace (monorepo) with the app in apps/web.
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -20,9 +22,26 @@ const { values: flags } = parseArgs({
     url: { type: "string" },
     style: { type: "string" },
     preset: { type: "string" },
+    workspace: { type: "boolean", default: false },
     yes: { type: "boolean", short: "y", default: false },
+    help: { type: "boolean", short: "h", default: false },
   },
 });
+
+if (flags.help) {
+  console.log(`Usage: pnpm make-it-yours [options]
+
+Options:
+  --name <name>         Site name (default: the directory name)
+  --description <text>  One-line description
+  --url <url>           Public address, including any subpath
+  --style <style>       shadcn/ui style, such as mira (default: the template's)
+  --preset <code>       shadcn/ui preset code from ui.shadcn.com/create
+  --workspace           Make a pnpm workspace (monorepo), with the app in apps/web
+  -y, --yes             Don't ask; use defaults for anything not given
+  -h, --help            Show this help`);
+  process.exit(0);
+}
 
 const fail = (message) => {
   console.error(`make-it-yours: ${message}`);
@@ -89,6 +108,9 @@ if (preset && !/^[A-Za-z0-9-]+$/.test(preset) && !preset.startsWith("https://"))
 // below. They all set npm_config_user_agent; plain `node` doesn't, so pnpm.
 const pm = process.env.npm_config_user_agent?.match(/^(npm|pnpm|yarn|bun)\//)?.[1] ?? "pnpm";
 const run = pm === "npm" ? "npm run" : pm;
+if (flags.workspace && pm !== "pnpm") {
+  fail(`--workspace needs pnpm. Run it with: pnpm make-it-yours --workspace`);
+}
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 const writeJson = (file, data) => writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
@@ -131,6 +153,8 @@ writeFileSync(
     `# ${name}`,
     description,
     `## Getting started\n\n\`\`\`bash\n${pm} install\n${run} dev\n\`\`\``,
+    flags.workspace &&
+      "This is a pnpm workspace. The site is in `apps/web`: run the scripts below there, or from the root with `pnpm --filter ./apps/web <script>`. `pnpm dev`, `pnpm build`, `pnpm check` and `pnpm fmt` also work from the root.",
     scripts,
     `Built from [That's your cue](https://felton.github.io/thats-your-cue/) v${templateVersion}.`,
   ]
@@ -149,19 +173,28 @@ writeFileSync("AGENTS.md", agents);
 rmSync("CHANGELOG.md", { force: true });
 rmSync(new URL(import.meta.url), { force: true });
 
+// 9. With --workspace, the workspace skill's script moves the app to apps/web.
+if (flags.workspace) {
+  const convert = path.join(".agents", "skills", "workspace", "convert.mjs");
+  const result = spawnSync(process.execPath, [convert, "--quiet"], { stdio: "inherit" });
+  if (result.status !== 0) fail("couldn't make the workspace.");
+}
+const app = flags.workspace ? "apps/web/" : "";
+const appRun = flags.workspace ? "pnpm --filter ./apps/web" : run;
+
 const restyle = preset
-  ? `${run} restyle --preset ${preset} && `
+  ? `${appRun} restyle --preset ${preset} && `
   : style === templateStyle
     ? ""
-    : `${run} restyle ${style} && `;
+    : `${appRun} restyle ${style} && `;
 
 console.log(`
-${name} is yours (from thats-your-cue v${templateVersion}).
+${name} is yours (from thats-your-cue v${templateVersion})${flags.workspace ? ", as a pnpm workspace" : ""}.
 
 Next:
   ${pm} install && ${restyle}${run} dev
-  - Swap the hero image and its credit in app/welcome/welcome.tsx
-  - Replace the favicon: edit assets/favicon-tile.svg, then ${run} favicon
+  - Swap the hero image and its credit in ${app}app/welcome/welcome.tsx
+  - Replace the favicon: edit ${app}assets/favicon-tile.svg, then ${appRun} favicon
   - For automated releases, allow GitHub Actions to create pull requests
-    (Settings → Actions → General)${url ? "" : "\n  - Set url in app/lib/site.ts once you know where it'll be public"}
+    (Settings → Actions → General)${url ? "" : `\n  - Set url in ${app}app/lib/site.ts once you know where it'll be public`}
 `);

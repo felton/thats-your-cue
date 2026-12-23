@@ -45,6 +45,7 @@ Don't reinstall, reconfigure or replace these:
 
 - `.agents/skills/react-router/` is React Router's official agent skill: mode-specific guidance and references. Read its `SKILL.md` before changing routes, loaders/actions, data loading, or SSR/SPA/pre-render settings. This app uses **Framework mode**.
 - `.agents/skills/shadcn/` is shadcn/ui's official agent skill. Read its `SKILL.md` before adding, composing or restyling components. This project uses the **Base UI** variant, in the style named in `components.json` (`base-lyra` unless it was restyled). To change the style, run `pnpm restyle <style>` rather than editing components by hand. For a preset code from ui.shadcn.com/create, run `pnpm restyle --preset <code>` (add `--only theme,font` to keep the components); `pnpm restyle --reset` restores the template's look. For anything a preset doesn't cover, such as a brand palette or custom spacing, edit the tokens in `app/app.css`.
+- `.agents/skills/workspace/` turns this project into a pnpm workspace (monorepo), with the app in `apps/web`, and adds apps and shared packages to one. Read its `SKILL.md` when asked for a monorepo, a second app or code shared between apps.
 - `.claude/skills` is a symlink to `.agents/skills`, so Claude Code loads them automatically. Add skills to `.agents/skills/`.
 
 ## Conventions
@@ -85,7 +86,7 @@ Copy `.env.example` to `.env`. `SPA=true` builds a static single-page app instea
 
 ## Working from a brief
 
-- If `scripts/make-it-yours.mjs` exists, this is a fresh copy of the template: run `pnpm make-it-yours --name "…" --description "…" --yes` first (add `--url` if the brief gives a public address, `--style` if it names a shadcn/ui style, or `--preset` if it gives a preset code). After `pnpm install`, run any `restyle` command it prints.
+- If `scripts/make-it-yours.mjs` exists, this is a fresh copy of the template: run `pnpm make-it-yours --name "…" --description "…" --yes` first (add `--url` if the brief gives a public address, `--style` if it names a shadcn/ui style, or `--preset` if it gives a preset code, and `--workspace` if it asks for a monorepo or several apps). After `pnpm install`, run any `restyle` command it prints.
 - Data, auth and storage aren't included. Choose them to the brief's spec, using the React Router skill for loaders, actions, sessions and forms.
 - One check-in with the engineer is fine. If the brief leaves out both a data, auth or storage choice and a public address, ask about the data, auth or storage choice. `site.url` can stay empty.
 
