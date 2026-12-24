@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/felton/thats-your-cue/compare/create-thats-your-cue-v0.2.0...create-thats-your-cue-v0.3.0) (2026-12-24)
+
+
+### Features
+
+* add a pnpm workspace (monorepo) option ([#37](https://github.com/felton/thats-your-cue/issues/37)) ([f84eeb7](https://github.com/felton/thats-your-cue/commit/f84eeb754dc97da511341d8128b54fb8f8c4bb81))
+
 ## [0.2.0](https://github.com/felton/thats-your-cue/compare/create-thats-your-cue-v0.1.0...create-thats-your-cue-v0.2.0) (2026-12-15)
 
 
