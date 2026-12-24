@@ -50,13 +50,14 @@ Pass values as options to skip the questions. With `--yes`, anything not given t
 pnpm create thats-your-cue my-app --name "Bakery Co" --description "Fresh bread daily" --yes
 ```
 
-| Option                 | Default            | Effect                                           |
-| ---------------------- | ------------------ | ------------------------------------------------ |
-| `--template <version>` | the latest release | A release to pin, such as `__TEMPLATE_VERSION__` |
-| `--name <name>`        | the directory name | Site name                                        |
-| `--description <text>` | empty              | One-line description                             |
-| `--url <url>`          | empty              | Public address, including any subpath            |
-| `-y`, `--yes`          |                    | Don't ask; use defaults for anything not given   |
+| Option                 | Default            | Effect                                                                                   |
+| ---------------------- | ------------------ | ---------------------------------------------------------------------------------------- |
+| `--template <version>` | the latest release | A release to pin, such as `__TEMPLATE_VERSION__`                                         |
+| `--name <name>`        | the directory name | Site name                                                                                |
+| `--description <text>` | empty              | One-line description                                                                     |
+| `--url <url>`          | empty              | Public address, including any subpath                                                    |
+| `--workspace`          | off                | A pnpm workspace (monorepo), with the site in `apps/web`. See [Ensemble](/docs/ensemble) |
+| `-y`, `--yes`          |                    | Don't ask; use defaults for anything not given                                           |
 
 Every version is listed on the [Releases](https://github.com/felton/thats-your-cue/releases) page, tagged `template-v…`.
 
@@ -125,7 +126,7 @@ You can set `SPA` three ways: `pnpm build:spa` for one build, `SPA=true pnpm bui
 
 `create` does the first step for you. If it stops partway, run it yourself in the project:
 
-1. Run `node scripts/make-it-yours.mjs` (or `pnpm make-it-yours`). It needs no install first, and takes the same `--name`, `--description`, `--url`, `--style`, `--preset` and `--yes` options. It:
+1. Run `node scripts/make-it-yours.mjs` (or `pnpm make-it-yours`). It needs no install first, and takes the same `--name`, `--description`, `--url`, `--style`, `--preset`, `--workspace` and `--yes` options. It:
    - sets the name, description and public URL in `app/lib/site.ts`, and the package name in `package.json`
    - resets versioning to `0.1.0` in `package.json` and `.release-please-manifest.json`, and deletes `CHANGELOG.md`, so release-please starts fresh
    - records the template release in `TEMPLATE_VERSION`

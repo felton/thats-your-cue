@@ -1,0 +1,115 @@
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+
+A project can start as a pnpm workspace, also called a monorepo: the site goes in `apps/web`, and the repo has room for more apps and for packages they share. There's one lockfile, one `pnpm check` and one CI workflow for all of them.
+
+## Create a workspace
+
+Add `--workspace` to the create command:
+
+```bash
+pnpm create thats-your-cue my-app --workspace
+cd my-app
+pnpm install
+pnpm dev
+```
+
+`make-it-yours` takes the same option: `pnpm make-it-yours --workspace`. The dev server shows the same intro page as a single-app project.
+
+<Alert>
+  <AlertTitle>pnpm only</AlertTitle>
+  <AlertDescription>
+    `--workspace` needs pnpm. npm doesn't support the `workspace:*` protocol, and each package
+    manager sets up workspaces its own way, so under npm, yarn or bun the option stops with an
+    error.
+  </AlertDescription>
+</Alert>
+
+## Layout
+
+```
+my-app/
+├── .github/workflows/ci.yml   checks and builds every app and package
+├── .agents/skills/            the React Router, shadcn/ui and workspace skills
+├── AGENTS.md                  the workspace rules for agents
+├── package.json               dev, build, check and fmt for the whole repo
+├── pnpm-lock.yaml             the only lockfile
+├── pnpm-workspace.yaml        lists apps/* and packages/*
+├── apps/
+│   └── web/                   the site, with its own AGENTS.md and Dockerfile
+└── packages/
+    └── README.md              how to add a shared package
+```
+
+Run these from the root:
+
+| Command      | What it does                      |
+| ------------ | --------------------------------- |
+| `pnpm dev`   | The site's dev server             |
+| `pnpm build` | Builds every app and package      |
+| `pnpm check` | Every app's and package's `check` |
+| `pnpm fmt`   | Formats every app and package     |
+
+The site's other scripts run in its folder, `cd apps/web && pnpm restyle mira`, or from the root with `pnpm --filter ./apps/web restyle mira`. The [Call Sheet](/docs/call-sheet#scripts) lists them all.
+
+## Add a shared package
+
+Shared code goes in `packages/<name>`. pnpm links every folder there that has a `package.json`.
+
+1. Create `packages/ui/package.json`:
+
+   ```json
+   {
+     "name": "@my-app/ui",
+     "private": true,
+     "type": "module",
+     "exports": { ".": "./src/index.ts" }
+   }
+   ```
+
+   Vite compiles the TypeScript, so a package used only inside the repo needs no build step.
+
+2. Use it from the site:
+
+   ```bash
+   pnpm --filter ./apps/web add @my-app/ui@workspace:*
+   ```
+
+3. Give it a `check` script if it has tests or types to check. `pnpm check` at the root runs it with the others.
+
+## Add another app
+
+An app that is built and deployed on its own, such as an admin site, goes in `apps/<name>`.
+
+1. Give it a `package.json` with `dev`, `build` and `check` scripts. The root `pnpm build` and `pnpm check` pick it up.
+2. Copy `apps/web/Dockerfile` to `apps/<name>/Dockerfile` and change `ARG APP=apps/web` to `ARG APP=apps/<name>`.
+3. Add `apps/<name>` to `release-please-config.json` and `.release-please-manifest.json` if it has its own releases.
+4. For its dev server, add a root script such as `"dev:admin": "pnpm --filter ./apps/admin dev"`.
+
+`.agents/skills/workspace/SKILL.md` has the same steps, so an agent asked for "a second app" or "a shared package" follows them.
+
+## Docker
+
+Each app has its own `Dockerfile`, and it builds from the root, so the lockfile and shared packages are in the build context:
+
+```bash
+docker build -f apps/web/Dockerfile -t my-app .
+docker run --rm -p 3000:3000 my-app
+```
+
+The image holds the app's production dependencies and the workspace packages it uses. It runs the same way as the single-app image in [Wrap](/docs/wrap).
+
+## Releases
+
+release-please versions `apps/web`, with the same settings and tags (`vX.Y.Z`) as a single-app project. A second app with its own releases needs its own entry, and once it has one, set `"include-component-in-tag": true` on `apps/web` so the two apps' tags don't clash.
+
+## Convert an existing project
+
+A project made without `--workspace` can convert later. Commit or stash your work first, so the move is one reviewable diff. Then ask your agent to turn the project into a monorepo, which makes it follow the workspace skill, or run the script yourself:
+
+```bash
+node .agents/skills/workspace/convert.mjs
+pnpm install
+pnpm check
+```
+
+The script moves the app into `apps/web` and writes the root files. Everything that describes the whole repo stays at the root, such as `.github`, `.agents`, `LICENSE` and `README.md`. The lockfile keeps its versions, and the release-please entry keeps the current version. Git shows the moved files as renames.

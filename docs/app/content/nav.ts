@@ -5,6 +5,7 @@ export const docs = [
   { slug: "blocking", title: "Blocking", subtitle: "Routing and layout" },
   { slug: "props", title: "Props", subtitle: "Components" },
   { slug: "wardrobe", title: "Wardrobe", subtitle: "Theming" },
+  { slug: "ensemble", title: "Ensemble", subtitle: "Monorepos" },
   { slug: "wrap", title: "Wrap", subtitle: "Build and deploy" },
 ] as const;
 
