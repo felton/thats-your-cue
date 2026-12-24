@@ -67,12 +67,60 @@ jobs:
           test ! -e scripts/make-it-yours.mjs
           test ! -e CHANGELOG.md
           grep -q '"0.1.0"' .release-please-manifest.json
+          test -f .agents/skills/workspace/SKILL.md
+          test ! -e pnpm-workspace.yaml
       - name: Install, check and build
         working-directory: ${{ runner.temp }}/app
         run: |
           pnpm install --frozen-lockfile
           pnpm check
           pnpm build
+
+  fresh-workspace:
+    # The same, with --workspace: the app moves to apps/web in a pnpm
+    # workspace. Builds the Docker image too, since its Dockerfile is the
+    # workspace one.
+    name: Fresh workspace builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Export template/ without .git
+        run: |
+          mkdir -p "$RUNNER_TEMP/app"
+          git archive HEAD:template | tar -x -C "$RUNNER_TEMP/app"
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: template/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: template/.nvmrc
+          cache: pnpm
+          cache-dependency-path: template/pnpm-lock.yaml
+      - name: Make it yours, as a workspace
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          pnpm make-it-yours --name "Test Site" --description "CI" --workspace --yes
+          test -f apps/web/TEMPLATE_VERSION
+          test -f pnpm-workspace.yaml
+          test -f packages/README.md
+          test -f pnpm-lock.yaml
+          test ! -e apps/web/pnpm-lock.yaml
+          test ! -e apps/web/scripts/make-it-yours.mjs
+          grep -q '"apps/web": "0.1.0"' .release-please-manifest.json
+          grep -q '"packageManager"' package.json
+      - name: Install, check and build
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm check
+          pnpm build
+      - name: Docker image serves the site
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          docker build -f apps/web/Dockerfile -t workspace-test .
+          docker run -d --rm -p 3000:3000 --name workspace-test workspace-test
+          curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://localhost:3000/ | grep -q "<title>Test Site"
+          docker stop workspace-test
 
   cli:
     # Unit tests, then a run that copies the template/ folder from this commit.
@@ -139,6 +187,7 @@ jobs:
       - run: >-
           docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
           .github/workflows/*.yml template/.github/workflows/*.yml
+          template/.agents/skills/workspace/root/ci.yml
 
   docs:
     # The docs site's check and build. Deploying is docs.yml, on push only.

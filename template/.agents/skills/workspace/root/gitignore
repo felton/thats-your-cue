@@ -1,0 +1,7 @@
+# Each app and package keeps its own .gitignore for its build output.
+node_modules/
+.pnpm-store
+.DS_Store
+.env
+.env.*
+!.env.example

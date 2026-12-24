@@ -89,3 +89,23 @@ test("needs a directory when it can't ask", () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /give a directory/);
 });
+
+test("passes --workspace to make-it-yours under pnpm", () => {
+  const target = path.join(tmp(), "bakery");
+  const result = run(["--workspace", "--yes", target], {
+    CREATE_TYC_SOURCE: fakeTemplate(),
+    npm_config_user_agent: "pnpm/10.33.2 npm/? node/v24.0.0 linux x64",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const args = JSON.parse(readFileSync(path.join(target, "args.json"), "utf8"));
+  assert.deepEqual(args, ["--workspace", "--yes"]);
+});
+
+test("refuses --workspace under another package manager", () => {
+  const result = run(["--workspace", "--yes", path.join(tmp(), "app")], {
+    CREATE_TYC_SOURCE: fakeTemplate(),
+    npm_config_user_agent: "npm/11.0.0 node/v24.0.0 linux x64",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--workspace needs pnpm/);
+});

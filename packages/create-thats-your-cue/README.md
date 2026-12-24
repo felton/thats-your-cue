@@ -23,6 +23,7 @@ It downloads the `template/` folder of the latest release into `my-app`, then ru
 | `--url <url>`          | empty              | Public address, including any subpath                                 |
 | `--style <style>`      | the template's     | shadcn/ui style, such as `mira`. Applied after install with `restyle` |
 | `--preset <code>`      | none               | shadcn/ui preset code from [ui.shadcn.com/create](https://ui.shadcn.com/create): style, colors, fonts and radius. Applied after install with `restyle --preset` |
+| `--workspace`          |                    | Make a pnpm workspace (monorepo), with the app in `apps/web`. Needs pnpm |
 | `-y`, `--yes`          |                    | Don't ask; use defaults for anything not given                        |
 
 For coding agents and CI, pass the values and `--yes`:

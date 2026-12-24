@@ -1,0 +1,11 @@
+# The build context is the whole repo, so every app's and package's local
+# files are left out here.
+.git
+.github
+**/node_modules
+**/build
+**/.react-router
+**/.env
+**/.env.*
+!**/.env.example
+**/README.md

@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter ./apps/web dev",
+    "build": "pnpm -r build",
+    "check": "pnpm -r check",
+    "fmt": "pnpm -r fmt"
+  }
+}

@@ -32,6 +32,8 @@ pnpm is recommended, and it's what CI, the Dockerfile and the lockfile use. npm,
 
 `create` downloads the latest release and runs `make-it-yours` in it. That asks for the site's name, description and public URL (or takes `--name`, `--description`, `--url` and `--yes`) and sets the copy up as your project. [create-thats-your-cue](https://github.com/felton/thats-your-cue/tree/main/packages/create-thats-your-cue) lists every option. To pin a release, add `--template <version>` (any version from the [Releases](https://github.com/felton/thats-your-cue/releases) page, tagged `template-v…`).
 
+**As a monorepo:** add `--workspace` to make a pnpm workspace, with the site in `apps/web` and room for more apps and shared packages. It needs pnpm. To convert an existing project later, ask its agent, which follows `.agents/skills/workspace/SKILL.md`, or run `node .agents/skills/workspace/convert.mjs` yourself.
+
 **With a coding agent:** give it a brief and the command, with the values filled in: `pnpm create thats-your-cue my-app --name "…" --description "…" --yes`. `AGENTS.md`, which `CLAUDE.md` imports, tells it the commands, layout and conventions, and to run `make-it-yours` if it finds a fresh copy.
 
 ## Scripts
