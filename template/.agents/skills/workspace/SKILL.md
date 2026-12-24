@@ -24,7 +24,7 @@ pnpm build
 
 1. Deletes `node_modules`. The install at the root rebuilds it.
 2. Moves the app into `apps/web`. These stay at the root: `.git`, `.github`, `.agents`, `.claude`, `.vscode`, `.idea`, `.nvmrc`, `LICENSE`, `README.md`, `skills-lock.json` and the release-please files.
-3. Writes the root files from `root/` in this folder: `package.json`, `pnpm-workspace.yaml`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.dockerignore` and `.github/workflows/ci.yml`. It moves `packageManager` from the app's `package.json` to the root one.
+3. Writes the root files from `root/` in this folder: `package.json`, `pnpm-workspace.yaml`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.dockerignore`, `.github/workflows/ci.yml` and `packages/README.md`, which starts the empty `packages/` folder. It moves `packageManager` from the app's `package.json` to the root one.
 4. Replaces `apps/web/Dockerfile` with `app/Dockerfile` from this folder, which builds from the root, and deletes the app's `.dockerignore`.
 5. Moves `pnpm-lock.yaml` to the root and renames its `.` importer to `apps/web`, so every version stays as it was.
 6. Renames the `.` entry in `release-please-config.json` and `.release-please-manifest.json` to `apps/web`, keeping its settings and version. Tags stay `vX.Y.Z`.

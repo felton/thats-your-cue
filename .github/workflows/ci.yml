@@ -102,6 +102,7 @@ jobs:
           pnpm make-it-yours --name "Test Site" --description "CI" --workspace --yes
           test -f apps/web/TEMPLATE_VERSION
           test -f pnpm-workspace.yaml
+          test -f packages/README.md
           test -f pnpm-lock.yaml
           test ! -e apps/web/pnpm-lock.yaml
           test ! -e apps/web/scripts/make-it-yours.mjs

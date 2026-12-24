@@ -79,6 +79,11 @@ writeJson("package.json", root);
 copyFileSync(from("root", "pnpm-workspace.yaml"), "pnpm-workspace.yaml");
 copyFileSync(from("root", "AGENTS.md"), "AGENTS.md");
 copyFileSync(from("root", "CLAUDE.md"), "CLAUDE.md");
+// An empty packages/ folder with a README, so shared code has an obvious home.
+mkdirSync("packages", { recursive: true });
+if (!existsSync(path.join("packages", "README.md"))) {
+  copyFileSync(from("root", "packages", "README.md"), path.join("packages", "README.md"));
+}
 // Stored without the dot, so they don't act on the skill's own folder.
 copyFileSync(from("root", "gitignore"), ".gitignore");
 copyFileSync(from("root", "dockerignore"), ".dockerignore");
@@ -114,6 +119,6 @@ This project is now a pnpm workspace, with the app in ${APP}.
 
 Next:
   pnpm install && pnpm dev
-  - Shared code goes in packages/<name>; see .agents/skills/workspace/SKILL.md
+  - Shared code goes in packages/<name>; see packages/README.md
   - Build the image from the root: docker build -f ${APP}/Dockerfile .
 `);
