@@ -11,6 +11,7 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { Toaster } from "./components/ui/toast";
 import { site } from "./lib/site";
 import { themeScript } from "./lib/theme";
 
@@ -49,6 +50,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         {children}
+        {/* Renders toasts from anywhere: toast.add({ title: "Saved" }) */}
+        <Toaster />
         <ScrollRestoration />
         <Scripts />
       </body>
