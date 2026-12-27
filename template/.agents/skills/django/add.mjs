@@ -385,7 +385,8 @@ append(
 __pycache__/
 *.pyc
 /backend/.venv/
-/backend/db.sqlite3
+# Any SQLite file, including renamed copies and SQLite's side files
+*.sqlite3*
 /backend/staticfiles/
 /backend/.pytest_cache/
 /backend/.ruff_cache/
@@ -395,7 +396,7 @@ append(
   ".dockerignore",
   `# Python backend
 backend/.venv
-backend/db.sqlite3
+**/*.sqlite3*
 backend/staticfiles
 **/__pycache__
 **/.pytest_cache
@@ -403,8 +404,13 @@ backend/staticfiles
 `,
 );
 
+// Edits the backend doesn't need to run. A missing file skips its edit.
+const skipped = [];
+
 // CI: uv for the backend's check, then Django's deploy check.
-{
+if (!existsSync(ciPath)) {
+  skipped.push(`${ciPath} doesn't exist, so CI has no uv setup or Django deploy check.`);
+} else {
   const ci = read(ciPath);
   const backendCi = read(from("root", "ci.yml"));
   const uvStep = backendCi.slice(
@@ -420,9 +426,16 @@ backend/staticfiles
 
 // AGENTS.md: the backend section at the root, and the app's notes.
 {
-  const root = read("AGENTS.md");
-  if (!root.includes("## Backend"))
-    writeFileSync("AGENTS.md", `${root.replace(/\n*$/, "\n")}\n${read(from("root", "AGENTS.md"))}`);
+  if (!existsSync("AGENTS.md")) {
+    skipped.push("AGENTS.md doesn't exist, so it has no Backend section.");
+  } else {
+    const root = read("AGENTS.md");
+    if (!root.includes("## Backend"))
+      writeFileSync(
+        "AGENTS.md",
+        `${root.replace(/\n*$/, "\n")}\n${read(from("root", "AGENTS.md"))}`,
+      );
+  }
 
   const appAgents = web("AGENTS.md");
   if (existsSync(appAgents)) {
@@ -453,6 +466,12 @@ const lockNote =
   lock.status === 0
     ? ""
     : "\nThe lockfile couldn't be updated (offline?). Run pnpm install to update it.\n";
+
+if (skipped.length > 0) {
+  console.log(
+    `\ndjango: skipped, nothing else needs them:\n${skipped.map((line) => `- ${line}`).join("\n")}`,
+  );
+}
 
 if (!quiet)
   console.log(`
