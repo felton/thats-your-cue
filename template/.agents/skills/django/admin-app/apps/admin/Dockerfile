@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline --store-dir /pnpm/store \
-      --filter "./apps/admin..."
+      --filter "{./apps/admin}..."
 RUN pnpm --filter ./apps/admin build
 
 # nginx fills in templates/*.template from the environment when it starts.

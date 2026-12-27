@@ -19,7 +19,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline --store-dir /pnpm/store \
-      --filter "./apps/web..."
+      --filter "{./apps/web}..."
 RUN pnpm --filter ./apps/web build
 
 # 2. Run Django with uvicorn.
