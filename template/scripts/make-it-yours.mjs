@@ -2,20 +2,33 @@
 // Turns a fresh copy of the thats-your-cue template into your own project, then
 // deletes itself. No dependencies, so it runs before `pnpm install`.
 // Usage: pnpm make-it-yours [--name "Bakery Co"] [--description "…"] [--url https://…]
-//                           [--style mira | --preset <code>] [--workspace] [--yes]
+//                           [--style mira | --preset <code>] [--workspace] [--backend] [--yes]
 //
 // Missing values are asked for in a terminal. With --yes, or without a terminal
 // (agents, CI), the name defaults to the directory name, the style to the
 // template's own, and the rest to empty. A different style or a preset is
 // applied after install with `pnpm restyle`, which needs the network.
 // --workspace makes a pnpm workspace (monorepo) with the app in apps/web.
+// --backend adds a Django backend in backend/, and implies --workspace.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
+// --backend takes an optional value, which parseArgs can't express: plain
+// --backend means Django, the only backend so far, and --backend=django works too.
+const BACKENDS = ["django"];
+let backend = "";
+const args = process.argv.slice(2).filter((arg) => {
+  const match = arg.match(/^--backend(?:=(.*))?$/);
+  if (!match) return true;
+  backend = match[1] ?? "django";
+  return false;
+});
+
 const { values: flags } = parseArgs({
+  args,
   options: {
     name: { type: "string" },
     description: { type: "string" },
@@ -38,6 +51,8 @@ Options:
   --style <style>       shadcn/ui style, such as mira (default: the template's)
   --preset <code>       shadcn/ui preset code from ui.shadcn.com/create
   --workspace           Make a pnpm workspace (monorepo), with the app in apps/web
+  --backend             Add a Django backend in backend/ (implies --workspace;
+                        needs pnpm and uv)
   -y, --yes             Don't ask; use defaults for anything not given
   -h, --help            Show this help`);
   process.exit(0);
@@ -47,6 +62,12 @@ const fail = (message) => {
   console.error(`make-it-yours: ${message}`);
   process.exit(1);
 };
+
+if (backend && !BACKENDS.includes(backend)) {
+  fail(`--backend=${backend} isn't a backend this template has. Use --backend (Django).`);
+}
+// The backend lives next to apps/web, so it always comes with a workspace.
+if (backend) flags.workspace = true;
 
 if (existsSync("TEMPLATE_VERSION")) {
   fail("TEMPLATE_VERSION exists, so this project has already been made yours.");
@@ -109,7 +130,19 @@ if (preset && !/^[A-Za-z0-9-]+$/.test(preset) && !preset.startsWith("https://"))
 const pm = process.env.npm_config_user_agent?.match(/^(npm|pnpm|yarn|bun)\//)?.[1] ?? "pnpm";
 const run = pm === "npm" ? "npm run" : pm;
 if (flags.workspace && pm !== "pnpm") {
-  fail(`--workspace needs pnpm. Run it with: pnpm make-it-yours --workspace`);
+  const flag = backend ? "--backend" : "--workspace";
+  fail(`${flag} needs pnpm. Run it with: pnpm make-it-yours ${flag}`);
+}
+if (backend) {
+  const has = (command) =>
+    spawnSync(command, ["--version"], { stdio: "ignore", shell: process.platform === "win32" })
+      .status === 0;
+  const missing = ["pnpm", "uv"].filter((command) => !has(command));
+  if (missing.length > 0) {
+    fail(
+      `--backend needs ${missing.join(" and ")} on the PATH. uv: https://docs.astral.sh/uv/getting-started/installation/`,
+    );
+  }
 }
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -146,13 +179,26 @@ writeFileSync("app/lib/site.ts", site);
 
 // 6. A README about this project, keeping the template's scripts table.
 const templateReadme = readFileSync("README.md", "utf8");
-const scripts = templateReadme.match(/## Scripts\n[\s\S]*?(?=\n## )/)?.[0].trim() ?? "";
+let scripts = templateReadme.match(/## Scripts\n[\s\S]*?(?=\n## )/)?.[0].trim() ?? "";
+// With the backend, the site is an SPA that Django serves: no Node server scripts.
+if (backend) {
+  scripts = scripts
+    .split("\n")
+    .filter((line) => !/^\| `pnpm (start|build:spa|preview:spa)`/.test(line))
+    .join("\n")
+    .replace(/^(\| `pnpm build` +\| ).*\|$/m, (row, start) => {
+      const text = "SPA build to `build/client`, served by Django";
+      return `${start}${text.padEnd(row.length - start.length - 2)} |`;
+    });
+}
 writeFileSync(
   "README.md",
   [
     `# ${name}`,
     description,
     `## Getting started\n\n\`\`\`bash\n${pm} install\n${run} dev\n\`\`\``,
+    backend &&
+      `The Django backend is in \`backend/\`. Set up its database and a login, then run it next to \`${run} dev\`:\n\n\`\`\`bash\nuv --directory backend run manage.py migrate\nuv --directory backend run manage.py createsuperuser\npnpm dev:backend\n\`\`\``,
     flags.workspace &&
       "This is a pnpm workspace. The site is in `apps/web`: run the scripts below there, or from the root with `pnpm --filter ./apps/web <script>`. `pnpm dev`, `pnpm build`, `pnpm check` and `pnpm fmt` also work from the root.",
     scripts,
@@ -179,6 +225,15 @@ if (flags.workspace) {
   const result = spawnSync(process.execPath, [convert, "--quiet"], { stdio: "inherit" });
   if (result.status !== 0) fail("couldn't make the workspace.");
 }
+// 10. With --backend, the django skill's script adds it. The project is brand
+// new, so its git check is skipped.
+if (backend) {
+  const add = path.join(".agents", "skills", "django", "add.mjs");
+  const result = spawnSync(process.execPath, [add, "--new-project", "--quiet"], {
+    stdio: "inherit",
+  });
+  if (result.status !== 0) fail("couldn't add the backend.");
+}
 const app = flags.workspace ? "apps/web/" : "";
 const appRun = flags.workspace ? "pnpm --filter ./apps/web" : run;
 
@@ -189,10 +244,18 @@ const restyle = preset
     : `${appRun} restyle ${style} && `;
 
 console.log(`
-${name} is yours (from thats-your-cue v${templateVersion})${flags.workspace ? ", as a pnpm workspace" : ""}.
+${name} is yours (from thats-your-cue v${templateVersion})${backend ? ", as a pnpm workspace with a Django backend" : flags.workspace ? ", as a pnpm workspace" : ""}.
 
 Next:
-  ${pm} install && ${restyle}${run} dev
+  ${pm} install && ${restyle}${run} dev${
+    backend
+      ? `
+  - Set up the database and a login, then run Django next to the site:
+    uv --directory backend run manage.py migrate
+    uv --directory backend run manage.py createsuperuser
+    pnpm dev:backend, then open http://localhost:5173/login`
+      : ""
+  }
   - Swap the hero image and its credit in ${app}app/welcome/welcome.tsx
   - Replace the favicon: edit ${app}assets/favicon-tile.svg, then ${appRun} favicon
   - For automated releases, allow GitHub Actions to create pull requests

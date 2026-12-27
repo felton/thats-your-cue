@@ -68,7 +68,9 @@ jobs:
           test ! -e CHANGELOG.md
           grep -q '"0.1.0"' .release-please-manifest.json
           test -f .agents/skills/workspace/SKILL.md
+          test -f .agents/skills/django/SKILL.md
           test ! -e pnpm-workspace.yaml
+          test ! -e backend
       - name: Install, check and build
         working-directory: ${{ runner.temp }}/app
         run: |
@@ -121,6 +123,65 @@ jobs:
           docker run -d --rm -p 3000:3000 --name workspace-test workspace-test
           curl --retry 10 --retry-all-errors --retry-delay 1 -fsS http://localhost:3000/ | grep -q "<title>Test Site"
           docker stop workspace-test
+
+  fresh-backend:
+    # The same, with --backend: a workspace with the Django backend in
+    # backend/. Builds backend/Dockerfile from the root and checks that the
+    # image serves the API and the SPA.
+    name: Fresh backend builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Export template/ without .git
+        run: |
+          mkdir -p "$RUNNER_TEMP/app"
+          git archive HEAD:template | tar -x -C "$RUNNER_TEMP/app"
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: template/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: template/.nvmrc
+          cache: pnpm
+          cache-dependency-path: template/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@v8.0.0
+      - name: Make it yours, with the backend
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          pnpm make-it-yours --name "Test Site" --description "CI" --backend --yes
+          test -f backend/manage.py
+          grep -q "  - backend" pnpm-workspace.yaml
+          grep -q "ssr: false" apps/web/react-router.config.ts
+          grep -q 'route("login"' apps/web/app/routes.ts
+          test ! -e apps/web/Dockerfile
+          grep -q "setup-uv" .github/workflows/ci.yml
+      - name: Install, check and build
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm check
+          pnpm build
+          test -f apps/web/build/client/index.html
+      - name: Django deploy check
+        working-directory: ${{ runner.temp }}/app
+        run: pnpm --filter ./backend check:deploy
+        env:
+          DEBUG: "false"
+          SECRET_KEY: ci-only-0f3b9c7e5a1d4f8b2e6c9a7d3f1b5e8c4a2d6f9b7e3c1a5d8f2b
+          SECURE_HSTS_SECONDS: "31536000"
+      - name: Docker image serves the API and the site
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          docker build -f backend/Dockerfile -t backend-test .
+          docker run -d --rm -p 8000:8000 --name backend-test \
+            -e SECRET_KEY=ci-only-0f3b9c7e5a1d4f8b2e6c9a7d3f1b5e8c4a2d6f9b7e3c1a5d8f2b \
+            -e SECURE_SSL_REDIRECT=false -e SECURE_COOKIES=false backend-test
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://localhost:8000/api/health | grep -q '"ok"'
+          curl --retry 5 --retry-all-errors --retry-delay 1 -fsS http://localhost:8000/api/ready | grep -q '"ready"'
+          # Django serves the SPA's index.html for client-side routes.
+          curl -fsS http://localhost:8000/login | grep -q '<script'
+          docker logs backend-test
+          docker stop backend-test
 
   cli:
     # Unit tests, then a run that copies the template/ folder from this commit.
@@ -188,6 +249,7 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
           .github/workflows/*.yml template/.github/workflows/*.yml
           template/.agents/skills/workspace/root/ci.yml
+          template/.agents/skills/django/root/ci.yml
 
   docs:
     # The docs site's check and build. Deploying is docs.yml, on push only.
