@@ -94,6 +94,89 @@ apps/web/app/lib/auth.ts   requireUser(request), for clientLoaders that need a l
 4. Test it through the API with Django's test client, in `backend/tests/`.
 5. Run `pnpm api:types`. Then, in a route's `clientLoader`, call `requireUser(request)` if it needs a login, and `api.GET("/api/<name>/…")`. `app/routes/account.tsx` is the example.
 
+## Add another frontend
+
+Use this for a second site on the same backend that is deployed on its own address, such as an admin app at `admin.example.com`. Its image serves its SPA build with nginx and forwards `/api` to Django, so the browser sees one origin: no CORS, and no shared cookie domain. `apps/web` and `backend/` stay one image. Don't put it at the path `/admin`: that's Django's own admin.
+
+The typed API client moves to `packages/api`, so both apps share it. `admin-app/` in this folder holds the new files, laid out like the project: the package, an admin app's Dockerfile, nginx config and pages, and staff-only endpoints with their tests. The steps call the app `admin`. Start with every change committed, and run everything from the root.
+
+1. Copy the site as the new app's start, without its build output, its pages and its copy of the API client:
+
+   ```bash
+   cp -R apps/web apps/admin && rm -rf apps/admin/node_modules apps/admin/build apps/admin/.react-router apps/admin/CHANGELOG.md apps/admin/app/lib/api apps/admin/app/lib/auth.ts
+   ```
+
+   Then delete the site's pages from `apps/admin/app/routes/`, except `login.tsx`. In a new project those are `home.tsx`, `home.test.tsx` and `account.tsx`, and `app/welcome/`.
+
+2. Move the client out of the site, and copy in this folder's files:
+
+   ```bash
+   mkdir -p packages/api/src && git mv apps/web/app/lib/api/client.ts apps/web/app/lib/api/openapi.json apps/web/app/lib/api/schema.d.ts packages/api/src/ && git rm -q apps/web/app/lib/auth.ts && cp -R .agents/skills/django/admin-app/. .
+   ```
+
+3. Point both apps at the package, and give them its dependency in place of the client's:
+
+   ```bash
+   grep -rlE '"~/lib/(api/client|auth)"' apps/web/app apps/admin/app | xargs perl -pi -e 's#"~/lib/(api/client|auth)"#"\@workspace/api"#'
+   ```
+
+   ```bash
+   for app in apps/web apps/admin; do pnpm --filter ./$app remove openapi-fetch openapi-typescript && pnpm --filter ./$app add "@workspace/api@workspace:*"; done
+   ```
+
+   In both apps' `.oxfmtrc.json`, delete the two `app/lib/api/…` entries. In `apps/web/AGENTS.md`, the client and `requireUser` now come from `@workspace/api`.
+
+4. Point the backend at the package, and mount the staff endpoints:
+   - `backend/package.json`: `"api:types": "uv run manage.py export_openapi_schema --api config.api.api --indent 2 --output ../packages/api/src/openapi.json && pnpm -C ../packages/api exec openapi-typescript src/openapi.json -o src/schema.d.ts"`
+   - `backend/tests/test_openapi.py`: the path is `packages/api/src/openapi.json`.
+   - `backend/config/api.py`: `from apps.accounts.staff import router as staff_router`, and `api.add_router("/staff", staff_router)` after the auth router.
+
+5. Finish the admin app:
+   - `apps/admin/package.json`: `"name": "admin"`. Add `--passWithNoTests` after `vitest run` in `test` and `check` until it has tests.
+   - `apps/admin/vite.config.ts`: replace the `server` block. Django's admin stays on the site's dev server.
+
+     ```ts
+     server: {
+       host: "127.0.0.1",
+       port: 5174,
+       strictPort: true,
+       proxy: {
+         "/api": backend,
+       },
+     },
+     ```
+
+   - `apps/admin/app/routes/login.tsx`: after logging in, go to `"/"` instead of `"/account"`.
+   - `apps/admin/app/lib/site.ts`: its own `name`. Keep `url` empty unless it's served from a subpath.
+   - The root `package.json`: `"dev:admin": "pnpm --filter ./apps/admin dev"`. Add it to release-please as `.agents/skills/workspace/SKILL.md` says under "Add another app".
+
+6. Install, regenerate the types, format the edited files and check:
+
+   ```bash
+   pnpm install && pnpm api:types && pnpm fmt && pnpm check
+   ```
+
+**In dev,** Vite's proxy sends Django its own address as the Host, so Django's CSRF check needs the admin's origin. Setting `CSRF_TRUSTED_ORIGINS` replaces the default list, so add this line to the root `.env` with every origin:
+
+```bash
+CSRF_TRUSTED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174
+```
+
+Run `pnpm dev:backend` and `pnpm dev:admin`, and open `http://localhost:5174`. A `createsuperuser` account is staff.
+
+**Staff only.** The staff endpoints use Django Ninja's `django_auth_is_staff`, which lets in staff and superusers and answers 401 to everyone else, with the same CSRF check on writes. That check is the protection. The admin app's error page for a login that isn't staff is only a message. Give every endpoint the app uses `auth=django_auth_is_staff`, on its router or the endpoint itself, and test it as `backend/tests/test_staff.py` does.
+
+**Deploy.** Build the image from the root:
+
+```bash
+docker build -f apps/admin/Dockerfile -t admin .
+```
+
+- Run it with `BACKEND_URL` set to Django's address on the private network, such as `http://backend:8000`, with no path. nginx forwards the browser's Host, so the address has to reach Django directly, not through a platform router that picks the service by Host.
+- On Django, add the admin's host to `ALLOWED_HOSTS` and its origin to `CSRF_TRUSTED_ORIGINS`, next to the site's: `ALLOWED_HOSTS=example.com,admin.example.com` and `CSRF_TRUSTED_ORIGINS=https://example.com,https://admin.example.com`.
+- nginx passes on `X-Forwarded-Proto` from the platform's https proxy in front of it. If nothing in front sets it, Django sees http and redirects to https.
+- The site and the admin app keep separate logins, one per address.
+
 ## Settings
 
 Everything comes from environment variables, or from the root `.env`, which Vite and Django both read (real variables win). With nothing set, Django runs in DEBUG with `backend/db.sqlite3`. `.env.example` lists every variable.
