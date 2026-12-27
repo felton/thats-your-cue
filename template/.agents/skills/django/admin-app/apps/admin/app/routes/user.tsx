@@ -3,7 +3,7 @@ import { Form, Link, useNavigation } from "react-router";
 
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
-import { apiError } from "~/lib/staff";
+import { apiError, writeError } from "~/lib/staff";
 import type { Route } from "./+types/user";
 
 export async function clientLoader({ request, params }: Route.ClientLoaderArgs) {
@@ -18,11 +18,11 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
 // A write: the api client sends the CSRF token, and Django checks it.
 export async function clientAction({ request, params }: Route.ClientActionArgs) {
   const form = await request.formData();
-  const { error } = await api.PATCH("/api/staff/users/{user_id}", {
+  const { error, response } = await api.PATCH("/api/staff/users/{user_id}", {
     params: { path: { user_id: Number(params.id) } },
     body: { is_active: form.get("is_active") === "true" },
   });
-  return { error: error ? "Couldn't save." : null };
+  return { error: error ? writeError(response) : null };
 }
 
 export default function User({ loaderData, actionData }: Route.ComponentProps) {

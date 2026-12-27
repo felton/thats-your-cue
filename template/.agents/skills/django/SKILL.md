@@ -164,7 +164,7 @@ CSRF_TRUSTED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhos
 
 Run `pnpm dev:backend` and `pnpm dev:admin`, and open `http://localhost:5174`. A `createsuperuser` account is staff.
 
-**Staff only.** The staff endpoints use Django Ninja's `django_auth_is_staff`, which lets in staff and superusers and answers 401 to everyone else, with the same CSRF check on writes. That check is the protection. The admin app's error page for a login that isn't staff is only a message. Give every endpoint the app uses `auth=django_auth_is_staff`, on its router or the endpoint itself, and test it as `backend/tests/test_staff.py` does.
+**Staff and permissions.** In Django, `is_staff` only lets someone in, as it does for `/admin/`. What they can do comes from model permissions, which you grant in `/admin/` to a user or a group, and superusers have them all. The staff router uses Django Ninja's `django_auth_is_staff`, which answers 401 to anyone who isn't staff and checks CSRF on writes. Each endpoint then checks a permission and answers 403 without it: `accounts.view_user` (or `change_user`) to read users, and `accounts.change_user` to change one. Only a superuser can change a superuser, which is stricter than `/admin/`. These checks in Django are the protection, and the admin app's error pages only explain them. Give every new staff endpoint a permission check, and test it as `backend/tests/test_staff.py` does.
 
 **Deploy.** Build the image from the root:
 
