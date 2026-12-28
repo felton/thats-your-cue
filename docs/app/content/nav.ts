@@ -6,6 +6,7 @@ export const docs = [
   { slug: "props", title: "Props", subtitle: "Components" },
   { slug: "wardrobe", title: "Wardrobe", subtitle: "Theming" },
   { slug: "ensemble", title: "Ensemble", subtitle: "Monorepos" },
+  { slug: "backstage", title: "Backstage", subtitle: "Django backend" },
   { slug: "wrap", title: "Wrap", subtitle: "Build and deploy" },
 ] as const;
 

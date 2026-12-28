@@ -1,0 +1,132 @@
+import { Alert, AlertDescription, AlertTitle } from "~/components/ui/alert";
+
+A project can have a backend: Django with Django Ninja, in `backend/`, next to the site in a pnpm workspace. It brings an API, session login, Django's admin and a database. Django serves the API under `/api`, the admin under `/admin/`, and the site's build for every other path, so production is one image.
+
+This page is a guide. The step-by-step version, which coding agents follow, is the django skill, [`.agents/skills/django/SKILL.md`](https://github.com/felton/thats-your-cue/blob/template-v__TEMPLATE_VERSION__/template/.agents/skills/django/SKILL.md). It's in every project.
+
+## Start with a backend
+
+Add `--backend` to the create command:
+
+```bash
+pnpm create thats-your-cue my-app --backend
+```
+
+It makes a workspace, as `--workspace` does ([Ensemble](/docs/ensemble)), and adds the backend. `make-it-yours` takes the same option: `pnpm make-it-yours --backend`.
+
+<Alert>
+  <AlertTitle>pnpm and uv</AlertTitle>
+  <AlertDescription>
+    `--backend` needs pnpm, because it makes a workspace, and
+    [uv](https://docs.astral.sh/uv/getting-started/installation/), which runs Python and installs
+    the backend's packages. Without them, or under npm, yarn or bun, create stops before it
+    downloads anything.
+  </AlertDescription>
+</Alert>
+
+## Add it to an existing project
+
+Commit your work first, then run the skill's script from the project's root:
+
+```bash
+node .agents/skills/django/add.mjs
+pnpm install
+pnpm check
+```
+
+Or ask your agent for a backend, an API or a login, which makes it follow the skill. The script makes the project a workspace if it isn't one, copies `backend/` in, adds the login and account pages and the typed API client to the site, and makes the site an SPA that Django serves.
+
+It checks everything before it changes anything, and stops with a list of problems when:
+
+- the project has uncommitted changes, or isn't a git repo. Git is the backup: the whole change shows in `git status`, and `git checkout . && git clean -fd` undoes it.
+- it runs under npm, yarn or bun, or pnpm or uv isn't installed.
+- a route exports a server `loader` or `action`. Once Django serves the site there's no Node server to run them, so move that work into a Django endpoint and call it from a `clientLoader` or `clientAction`.
+- `vite.config.ts`, `react-router.config.ts` or `app/routes.ts` no longer look like the template's, so the script can't edit them safely.
+- `backend/` exists, or the dev server already has a proxy: the project has a backend of its own.
+
+The skill's "When add.mjs stops" section says how to fix each one, or make the change by hand.
+
+## First run
+
+Set up the database and an account. The account is a superuser, so it can sign in to the site and to Django's admin:
+
+```bash
+uv --directory backend run manage.py migrate
+uv --directory backend run manage.py createsuperuser
+```
+
+Then run Django and the site side by side, each in its own terminal:
+
+```bash
+pnpm dev:backend
+```
+
+```bash
+pnpm dev
+```
+
+Open `http://localhost:5173/login`. The site's dev server forwards `/api`, `/admin` and `/static` to Django on port 8000, so `http://localhost:5173/admin/` is the admin.
+
+## Layout
+
+```
+my-app/
+├── .env.example          every setting
+├── docker-compose.yml    the image with Postgres
+├── apps/web/             the site, an SPA
+│   └── app/lib/api/      the typed API client
+└── backend/
+    ├── config/           settings, API, URLs
+    ├── apps/accounts/    users and login
+    ├── tests/            pytest
+    └── Dockerfile        the site and Django
+```
+
+| Command            | What it does                                    |
+| ------------------ | ----------------------------------------------- |
+| `pnpm dev`         | The site's dev server                           |
+| `pnpm dev:backend` | Django's dev server, at `http://127.0.0.1:8000` |
+| `pnpm api:types`   | Regenerates the client's schema from the API    |
+| `pnpm check`       | Every app's checks, and the backend's           |
+
+Run Django commands with `uv run` in `backend/`, such as `uv run manage.py shell`, or from the root with `uv --directory backend run …`. Add Python packages with `uv add <name>` in `backend/`.
+
+## Login and account
+
+The site's two new pages show the pieces working together:
+
+- **`/login`** signs in with Django's session login, the same account as `/admin/`, then goes back to the page that sent you there, or to `/account`.
+- **`/account`** needs a login. Its `clientLoader` calls `requireUser(request)`, which reads the user from the API and sends anyone signed out to `/login`. The page has a sign-out button.
+
+The client in `app/lib/api/client.ts` is typed from the API's OpenAPI schema, so a wrong path or field is a type error. It sends Django's CSRF token on every write.
+
+## Add a feature
+
+Each feature is a Django app in `backend/apps/<name>`: models, an API router, and tests through the API. After changing the API, run `pnpm api:types`, then call it from a route's `clientLoader` or `clientAction` with the client. `app/routes/account.tsx` is the example to copy. The skill's "Add a feature" section has the steps.
+
+`pnpm check` fails when a model change has no migration, or when the client's schema doesn't match the API, so neither can be forgotten.
+
+## Settings
+
+Settings come from environment variables, or from the root `.env`, which Vite and Django both read. With nothing set, Django runs in debug mode with a SQLite file in `backend/`. `.env.example` lists every variable.
+
+In production, set `DEBUG=false`, `SECRET_KEY`, `DATABASE_URL` (Postgres), `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS`. Then http redirects to https, cookies are secure, and logs are JSON lines. `pnpm --filter ./backend check:deploy` runs Django's deploy check with whatever is set.
+
+## Deploy
+
+The image is `backend/Dockerfile`, built from the root. It builds the site, then runs Django, which serves both:
+
+```bash
+docker build -f backend/Dockerfile -t my-app .
+```
+
+`docker compose up --build` runs it with Postgres at `http://localhost:8000`.
+
+- **Health checks:** point the platform's probes at `/api/health` for liveness and `/api/ready` for readiness, which also checks the database.
+- **Migrations:** the image runs them, and `collectstatic`, before the server starts. With several copies of the app, run the release step once instead. The skill's "Deploy" section has the details.
+
+## Another frontend
+
+A second site on the same backend, such as a staff admin app at `admin.example.com`, goes in `apps/<name>` and deploys on its own address. The typed client moves to a shared package, `packages/api`, so both apps use it. The new app's image serves its build with nginx and forwards `/api` to Django, so the browser sees one origin and needs no CORS.
+
+The skill's "Add another frontend" section has the steps, and its `admin-app/` folder has the files: the shared package, the app's Dockerfile and nginx config, its pages, and staff endpoints that check Django's permissions. Don't put the app at the path `/admin`: that's Django's own admin.

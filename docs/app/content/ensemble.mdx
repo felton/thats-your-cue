@@ -78,10 +78,10 @@ Shared code goes in `packages/<name>`. pnpm links every folder there that has a 
 
 ## Add another app
 
-An app that is built and deployed on its own, such as an admin site, goes in `apps/<name>`.
+An app that is built and deployed on its own, such as an admin site, goes in `apps/<name>`. With the Django backend, follow [Backstage](/docs/backstage#another-frontend) instead: the app shares the backend's API client and login.
 
 1. Give it a `package.json` with `dev`, `build` and `check` scripts. The root `pnpm build` and `pnpm check` pick it up.
-2. Copy `apps/web/Dockerfile` to `apps/<name>/Dockerfile` and change `ARG APP=apps/web` to `ARG APP=apps/<name>`.
+2. Copy `.agents/skills/workspace/app/Dockerfile` to `apps/<name>/Dockerfile` and change `ARG APP=apps/web` to `ARG APP=apps/<name>`. Change its last stage if the app doesn't start with `npm run start` on port 3000. Build it from the root: `docker build -f apps/<name>/Dockerfile .`
 3. Add `apps/<name>` to `release-please-config.json` and `.release-please-manifest.json` if it has its own releases.
 4. For its dev server, add a root script such as `"dev:admin": "pnpm --filter ./apps/admin dev"`.
 
