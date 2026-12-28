@@ -15,7 +15,15 @@ This site adds about a dozen more (tabs, table, alert, badge, breadcrumb, empty,
 Base UI components compose through a `render` prop. There's no `asChild`:
 
 ```tsx
-<Button render={<Link to="/docs/call-sheet" />}>Get started</Button>
+<DropdownMenuTrigger render={<Button variant="outline" />}>Scene 4</DropdownMenuTrigger>
+```
+
+For a link that looks like a button, style the link itself with `buttonVariants` rather than rendering it through `Button`, so it stays a link for screen readers. Pass the classes through `cn`, as `Button` does, so a variant's border color wins over the base `border-transparent`:
+
+```tsx
+<Link to="/docs/call-sheet" className={cn(buttonVariants({ variant: "outline" }))}>
+  Get started
+</Link>
 ```
 
 Icons inside buttons take `data-icon="inline-start"` or `data-icon="inline-end"`. Leave sizing to the component.

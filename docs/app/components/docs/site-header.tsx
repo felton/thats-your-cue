@@ -1,11 +1,12 @@
 import { Clapperboard } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { cn } from "cn";
 
 import { GitHubIcon } from "~/components/docs/github-icon";
 import { ThemeToggle } from "~/components/theme-toggle";
 import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import { REPO_URL } from "~/content/nav";
 import { templateVersion } from "~/lib/template-version";
 
@@ -22,12 +23,19 @@ export function SiteHeader({ leading }: { leading?: ReactNode }) {
           v{templateVersion}
         </Badge>
         <nav className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="sm" render={<Link to="/docs/call-sheet" />}>
+          <Link
+            to="/docs/call-sheet"
+            className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+          >
             Docs
-          </Button>
-          <Button variant="ghost" size="icon" render={<a href={REPO_URL} aria-label="GitHub" />}>
+          </Link>
+          <a
+            href={REPO_URL}
+            aria-label="GitHub"
+            className={cn(buttonVariants({ variant: "ghost", size: "icon" }))}
+          >
             <GitHubIcon />
-          </Button>
+          </a>
           <ThemeToggle />
         </nav>
       </div>

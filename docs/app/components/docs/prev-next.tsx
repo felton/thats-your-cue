@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Link } from "react-router";
+import { cn } from "cn";
 
-import { Button } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import { docPath, editUrl, type DocPage } from "~/content/nav";
 
 export function PrevNext({ page, prev, next }: { page: DocPage; prev?: DocPage; next?: DocPage }) {
@@ -9,18 +10,18 @@ export function PrevNext({ page, prev, next }: { page: DocPage; prev?: DocPage; 
     <div className="mt-12 flex flex-col gap-6 border-t pt-6">
       <div className="flex justify-between gap-4">
         {prev ? (
-          <Button variant="outline" render={<Link to={docPath(prev.slug)} />}>
+          <Link to={docPath(prev.slug)} className={cn(buttonVariants({ variant: "outline" }))}>
             <ArrowLeft data-icon="inline-start" />
             {prev.title}
-          </Button>
+          </Link>
         ) : (
           <span />
         )}
         {next && (
-          <Button variant="outline" render={<Link to={docPath(next.slug)} />}>
+          <Link to={docPath(next.slug)} className={cn(buttonVariants({ variant: "outline" }))}>
             {next.title}
             <ArrowRight data-icon="inline-end" />
-          </Button>
+          </Link>
         )}
       </div>
       <a
