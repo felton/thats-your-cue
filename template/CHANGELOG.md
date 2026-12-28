@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/felton/thats-your-cue/compare/template-v0.3.0...template-v0.4.0) (2026-12-28)
+
+
+### Features
+
+* **template:** add a Django backend option ([#41](https://github.com/felton/thats-your-cue/issues/41)) ([caca414](https://github.com/felton/thats-your-cue/commit/caca414000203422dac3dfba590462080df4ca71))
+
 ## [0.3.0](https://github.com/felton/thats-your-cue/compare/template-v0.2.0...template-v0.3.0) (2026-12-24)
 
 
