@@ -8,6 +8,7 @@ export default [
     route("docs/props", "routes/docs/props.tsx"),
     route("docs/wardrobe", "routes/docs/wardrobe.tsx"),
     route("docs/ensemble", "routes/docs/ensemble.tsx"),
+    route("docs/backstage", "routes/docs/backstage.tsx"),
     route("docs/wrap", "routes/docs/wrap.tsx"),
   ]),
   route("*", "routes/not-found.tsx"),
