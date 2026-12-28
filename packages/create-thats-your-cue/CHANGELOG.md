@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/felton/thats-your-cue/compare/create-thats-your-cue-v0.3.0...create-thats-your-cue-v0.4.0) (2026-12-28)
+
+
+### Features
+
+* **create:** add --backend ([#50](https://github.com/felton/thats-your-cue/issues/50)) ([5fb753e](https://github.com/felton/thats-your-cue/commit/5fb753ebd45e47b059b79111be38d897ac3a7c36))
+
 ## [0.3.0](https://github.com/felton/thats-your-cue/compare/create-thats-your-cue-v0.2.0...create-thats-your-cue-v0.3.0) (2026-12-24)
 
 
