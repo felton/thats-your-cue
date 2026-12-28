@@ -1,12 +1,13 @@
 import { ArrowRight, Blocks, Bot, Moon } from "lucide-react";
 import { Link } from "react-router";
+import { cn } from "cn";
 
 import { CopyButton } from "~/components/docs/copy-button";
 import { SiteFooter } from "~/components/docs/site-footer";
 import { SiteHeader } from "~/components/docs/site-header";
 import UnsplashPicture from "~/components/image/unsplash-picture";
 import { Badge } from "~/components/ui/badge";
-import { Button } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { REPO_URL } from "~/content/nav";
 import { templateVersion } from "~/lib/template-version";
@@ -69,13 +70,13 @@ export default function Home() {
           </div>
 
           <div className="flex flex-wrap justify-center gap-2">
-            <Button size="lg" render={<Link to="/docs/call-sheet" />}>
+            <Link to="/docs/call-sheet" className={cn(buttonVariants({ size: "lg" }))}>
               Get started
               <ArrowRight data-icon="inline-end" />
-            </Button>
-            <Button size="lg" variant="outline" render={<a href={REPO_URL} />}>
+            </Link>
+            <a href={REPO_URL} className={cn(buttonVariants({ size: "lg", variant: "outline" }))}>
               View on GitHub
-            </Button>
+            </a>
           </div>
 
           <figure className="w-full">

@@ -1,8 +1,9 @@
 import { Link } from "react-router";
+import { cn } from "cn";
 
 import { SiteFooter } from "~/components/docs/site-footer";
 import { SiteHeader } from "~/components/docs/site-header";
-import { Button } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -36,7 +37,9 @@ export default function NotFound() {
             <EmptyDescription>That scene isn’t in the script.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button render={<Link to="/" />}>Back to set</Button>
+            <Link to="/" className={cn(buttonVariants())}>
+              Back to set
+            </Link>
           </EmptyContent>
         </Empty>
       </main>
