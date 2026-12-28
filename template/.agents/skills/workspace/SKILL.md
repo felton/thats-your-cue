@@ -45,7 +45,7 @@ If a step fails partway, `git status` shows what moved. `git checkout . && git c
 
 Use this for a second app that is built and deployed on its own, such as an admin site.
 
-With the Django backend (`backend/` exists), follow "Add another frontend" in `.agents/skills/django/SKILL.md` instead: the app shares the backend's API client and login.
+With the Django backend (`backend/` exists), run `node .agents/skills/django/add-frontend.mjs <name>` instead ("Add another frontend" in `.agents/skills/django/SKILL.md`): the app shares the backend's API client and login.
 
 1. Create `apps/<name>` with its own `package.json` and `dev`, `build` and `check` scripts. `pnpm build` and `pnpm check` at the root pick it up.
 2. Copy `.agents/skills/workspace/app/Dockerfile` to `apps/<name>/Dockerfile` and change `ARG APP=apps/web` to `ARG APP=apps/<name>`. Change the last stage if the app doesn't start with `npm run start` on port 3000. Build it from the root: `docker build -f apps/<name>/Dockerfile .`

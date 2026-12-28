@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# The admin app: its SPA build, served by nginx, which forwards /api to Django.
+# This app: its SPA build, served by nginx, which forwards /api to Django.
 # Build from the workspace root:
 #   docker build -f apps/admin/Dockerfile .
 # Run it with BACKEND_URL set to Django's address on the private network, such

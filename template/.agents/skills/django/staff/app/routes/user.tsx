@@ -42,7 +42,7 @@ export default function User({ loaderData, actionData }: Route.ComponentProps) {
           {actionData?.error && <p className="text-destructive">{actionData.error}</p>}
         </CardContent>
         <CardFooter className="justify-between">
-          <Link to="/" className="underline">
+          <Link to="/users" className="underline">
             All users
           </Link>
           <Form method="post">

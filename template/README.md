@@ -34,7 +34,7 @@ pnpm is recommended, and it's what CI, the Dockerfile and the lockfile use. npm,
 
 **As a monorepo:** add `--workspace` to make a pnpm workspace, with the site in `apps/web` and room for more apps and shared packages. It needs pnpm. To convert an existing project later, ask its agent, which follows `.agents/skills/workspace/SKILL.md`, or run `node .agents/skills/workspace/convert.mjs` yourself.
 
-**With a backend:** add `--backend` for a Django + Django Ninja backend in `backend/`, with an API, session login, the admin and a database. It makes a workspace too, and needs pnpm and uv. The site becomes an SPA that Django serves, and the login and account pages show it working. To add one to an existing project later, ask its agent, which follows `.agents/skills/django/SKILL.md`, or run `node .agents/skills/django/add.mjs` yourself.
+**With a backend:** add `--backend` for a Django + Django Ninja backend in `backend/`, with an API, session login, the admin and a database. It makes a workspace too, and needs pnpm and uv. The site becomes an SPA that Django serves, and the login and account pages show it working. To add one to an existing project later, ask its agent, which follows `.agents/skills/django/SKILL.md`, or run `node .agents/skills/django/add.mjs` yourself. `node .agents/skills/django/add-frontend.mjs <name>` adds a second frontend on the same backend, such as an admin app.
 
 **With a coding agent:** give it a brief and the command, with the values filled in: `pnpm create thats-your-cue my-app --name "…" --description "…" --yes`. `AGENTS.md`, which `CLAUDE.md` imports, tells it the commands, layout and conventions, and to run `make-it-yours` if it finds a fresh copy.
 

@@ -7,8 +7,9 @@
 //
 // It checks everything first. If anything is in the way, it lists every
 // problem and exits without changing a file. Otherwise it makes the project a
-// pnpm workspace (if it isn't one), copies backend/ to the root and the API
-// client, login and account pages into apps/web, and edits the config.
+// pnpm workspace (if it isn't one), copies backend/ and packages/api (the typed
+// API client) to the root and the login and account pages into apps/web, and
+// edits the config.
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
@@ -95,7 +96,9 @@ if (!newProject) {
 }
 
 // Something is there already.
-if (existsSync("backend")) problems.push("backend/ exists already.");
+for (const dir of ["backend", "packages/api"]) {
+  if (existsSync(dir)) problems.push(`${dir}/ exists already.`);
+}
 
 // The files this script edits must still look the way it expects.
 const vitePath = inApp("vite.config.ts");
@@ -145,15 +148,6 @@ if (
 for (const file of ["login.tsx", "account.tsx"]) {
   if (existsSync(inApp("app", "routes", file)))
     problems.push(`${inApp("app", "routes", file)} exists already.`);
-}
-for (const file of ["api", "auth.ts"]) {
-  if (existsSync(inApp("app", "lib", file)))
-    problems.push(`${inApp("app", "lib", file)} exists already.`);
-}
-
-const appPkg = existsSync(inApp("package.json")) ? readJson(inApp("package.json")) : {};
-if (appPkg.dependencies?.["openapi-fetch"] || appPkg.devDependencies?.["openapi-typescript"]) {
-  problems.push(`${inApp("package.json")} has openapi-fetch or openapi-typescript already.`);
 }
 
 // Django serves a static build, so every route must load its data in the
@@ -248,7 +242,8 @@ if (!/^\s*- backend\s*$/m.test(workspaceYaml)) {
   writeFileSync("pnpm-workspace.yaml", workspaceYaml.replace(/\n*$/, "\n") + "  - backend\n");
 }
 
-// The site's API client, auth helper, and login and account pages.
+// The typed API client, shared by every frontend, and the site's login and account pages.
+cpSync(from("packages"), "packages", { recursive: true });
 cpSync(from("web"), APP, { recursive: true });
 
 // The two routes, after the project's own.
@@ -337,21 +332,9 @@ export default defineConfig(`,
   const pkg = readJson(web("package.json"));
   const sorted = (deps) =>
     Object.fromEntries(Object.entries(deps).sort(([a], [b]) => a.localeCompare(b)));
-  pkg.dependencies = sorted({ ...pkg.dependencies, "openapi-fetch": "^0.17.0" });
-  pkg.devDependencies = sorted({ ...pkg.devDependencies, "openapi-typescript": "^7.13.0" });
+  pkg.dependencies = sorted({ ...pkg.dependencies, "@workspace/api": "workspace:*" });
   for (const script of ["start", "build:spa", "preview:spa"]) delete pkg.scripts?.[script];
   writeJson(web("package.json"), pkg);
-}
-
-// The generated API files keep the generator's formatting.
-{
-  const file = web(".oxfmtrc.json");
-  const config = existsSync(file) ? readJson(file) : {};
-  const ignore = new Set(config.ignorePatterns ?? []);
-  for (const pattern of ["app/lib/api/schema.d.ts", "app/lib/api/openapi.json"])
-    ignore.add(pattern);
-  config.ignorePatterns = [...ignore];
-  writeJson(file, config);
 }
 
 // The image is backend/Dockerfile now: Node builds the SPA, and Django serves it.
@@ -450,13 +433,13 @@ if (!existsSync(ciPath)) {
       )
       .replace(
         /^- Data, auth and storage aren't included\.[^\n]*\n/m,
-        "- Data, auth and storage live in the Django backend (`../../backend`): models in `backend/apps/<name>/`, session login in `apps/accounts`. Load data in a `clientLoader` with the typed `api` client from `app/lib/api/client.ts`. A page that needs a login calls `requireUser(request)` from `app/lib/auth.ts` first, as `app/routes/account.tsx` does. Never add a server `loader` or `action`: there is no Node server.\n",
+        "- Data, auth and storage live in the Django backend (`../../backend`): models in `backend/apps/<name>/`, session login in `apps/accounts`. Load data in a `clientLoader` with the typed `api` client from `@workspace/api` (`../../packages/api`). A page that needs a login calls `requireUser(request)` from the same package first, as `app/routes/account.tsx` does. Never add a server `loader` or `action`: there is no Node server.\n",
       );
     writeFileSync(appAgents, text);
   }
 }
 
-// The lockfile gets the two new packages and the backend's entry, so
+// The lockfile gets the entries for packages/api and the backend, so
 // `pnpm install --frozen-lockfile` works. Every other version stays.
 const lock = spawnSync("pnpm", ["install", "--lockfile-only", "--ignore-scripts", "--silent"], {
   stdio: "inherit",
