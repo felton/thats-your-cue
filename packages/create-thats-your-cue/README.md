@@ -24,6 +24,7 @@ It downloads the `template/` folder of the latest release into `my-app`, then ru
 | `--style <style>`      | the template's     | shadcn/ui style, such as `mira`. Applied after install with `restyle` |
 | `--preset <code>`      | none               | shadcn/ui preset code from [ui.shadcn.com/create](https://ui.shadcn.com/create): style, colors, fonts and radius. Applied after install with `restyle --preset` |
 | `--workspace`          |                    | Make a pnpm workspace (monorepo), with the app in `apps/web`. Needs pnpm |
+| `--backend`            |                    | Add a Django backend in `backend/`, with an API, session login, the admin and a database. Makes a workspace too. Needs pnpm, uv and template 0.4.0 or later |
 | `-y`, `--yes`          |                    | Don't ask; use defaults for anything not given                        |
 
 For coding agents and CI, pass the values and `--yes`:
