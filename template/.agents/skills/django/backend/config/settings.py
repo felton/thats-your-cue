@@ -51,10 +51,12 @@ if not SECRET_KEY:
     SECRET_KEY = "dev-only-insecure-key-do-not-use-in-production"
 
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
-# The Vite dev server proxies /api to Django, so its origin has to be trusted for CSRF.
-CSRF_TRUSTED_ORIGINS = env_list(
-    "CSRF_TRUSTED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
-)
+# The Vite dev servers proxy /api to Django, so their origins have to be trusted for CSRF. The
+# site is on 5173, and add-frontend.mjs gives each further frontend the next port, up to 5182.
+DEV_ORIGINS = [
+    f"http://{host}:{port}" for port in range(5173, 5183) for host in ("localhost", "127.0.0.1")
+]
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", ",".join(DEV_ORIGINS) if DEBUG else "")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

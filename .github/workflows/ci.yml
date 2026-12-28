@@ -206,6 +206,38 @@ jobs:
           curl -fsS http://localhost:8000/login | grep -q '<script'
           docker logs backend-test
           docker stop backend-test
+      # Two more frontends: an admin app with the staff example, and a plain one.
+      - name: Add frontends
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          git init -q
+          git config user.name CI
+          git config user.email ci@example.com
+          git add -A && git commit -qm start
+          node .agents/skills/django/add-frontend.mjs admin --staff
+          git add -A && git commit -qm admin
+          node .agents/skills/django/add-frontend.mjs portal
+          grep -q "port: 5174" apps/admin/vite.config.ts
+          grep -q "port: 5175" apps/portal/vite.config.ts
+          pnpm install --frozen-lockfile
+          pnpm api:types
+          pnpm check
+          pnpm build
+      - name: The admin image serves the app and forwards the API
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          docker build -f backend/Dockerfile -t backend-test .
+          docker build -f apps/admin/Dockerfile -t admin-test .
+          docker network create frontends
+          docker run -d --rm --network frontends --name backend-test \
+            -e SECRET_KEY=ci-only-0f3b9c7e5a1d4f8b2e6c9a7d3f1b5e8c4a2d6f9b7e3c1a5d8f2b \
+            -e SECURE_SSL_REDIRECT=false -e SECURE_COOKIES=false backend-test
+          docker run -d --rm --network frontends -p 8080:80 --name admin-test \
+            -e BACKEND_URL=http://backend-test:8000 admin-test
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://localhost:8080/api/ready | grep -q '"ready"'
+          curl -fsS http://localhost:8080/users | grep -q '<script'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/staff/users)" = 401
+          docker stop admin-test backend-test
 
   cli:
     # Unit tests, then a run that copies the template/ folder from this commit.
