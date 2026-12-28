@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pnpm create thats-your-cue my-app [--template 0.0.1] [--name …] [--description …] [--url …] [--style …] [--preset …] [--workspace] [--yes]
+// pnpm create thats-your-cue my-app [--template 0.0.1] [--name …] [--description …] [--url …] [--style …] [--preset …] [--workspace] [--backend] [--yes]
 //
 // Downloads the template/ folder of a thats-your-cue release into a new
 // directory, then runs the template's own `scripts/make-it-yours.mjs` there. All setup lives in that
@@ -16,6 +16,8 @@ const REPO = "felton/thats-your-cue";
 // The template's releases are tagged template-v1.2.3. The repo's other
 // packages release under their own tags.
 const TAG_PREFIX = "template-v";
+// The first template release whose make-it-yours has --backend.
+const BACKEND_SINCE = "0.4.0";
 
 const usage = `Usage: pnpm create thats-your-cue <directory> [options]
 
@@ -27,6 +29,8 @@ Options:
   --style <style>       shadcn/ui style, such as mira (default: the template's)
   --preset <code>       shadcn/ui preset code from ui.shadcn.com/create (style, colors, fonts)
   --workspace           Make a pnpm workspace (monorepo), with the app in apps/web
+  --backend             Add a Django backend in backend/ (implies --workspace;
+                        needs pnpm and uv)
   -y, --yes             Don't ask; use defaults for anything not given
   -h, --help            Show this help`;
 
@@ -35,9 +39,22 @@ const fail = (message) => {
   process.exit(1);
 };
 
+// --backend takes an optional value, which parseArgs can't express: plain
+// --backend means Django, the only backend so far, and --backend=django works
+// too. The same as make-it-yours.
+const BACKENDS = ["django"];
+let backend = "";
+const argv = process.argv.slice(2).filter((arg) => {
+  const match = arg.match(/^--backend(?:=(.*))?$/);
+  if (!match) return true;
+  backend = match[1] ?? "django";
+  return false;
+});
+
 let args;
 try {
   args = parseArgs({
+    args: argv,
     allowPositionals: true,
     options: {
       template: { type: "string" },
@@ -60,12 +77,29 @@ if (flags.help) {
   process.exit(0);
 }
 
+if (backend && !BACKENDS.includes(backend)) {
+  fail(`--backend=${backend} isn't a backend the template has. Use --backend (Django).`);
+}
+// The backend lives next to apps/web, so it always comes with a workspace.
+if (backend) flags.workspace = true;
+
 // npm doesn't support workspace:* and every package manager sets up
 // workspaces its own way, so a workspace is pnpm only. Plain `node` sets no
 // user agent and is let through.
 const agent = process.env.npm_config_user_agent;
 if (flags.workspace && agent && !agent.startsWith("pnpm/")) {
-  fail("--workspace needs pnpm. Run it with: pnpm create thats-your-cue --workspace");
+  const flag = backend ? "--backend" : "--workspace";
+  fail(`${flag} needs pnpm. Run it with: pnpm create thats-your-cue ${flag}`);
+}
+// make-it-yours checks this too, but only after the download.
+if (backend) {
+  const uv = spawnSync("uv", ["--version"], {
+    stdio: "ignore",
+    shell: process.platform === "win32",
+  });
+  if (uv.status !== 0) {
+    fail("--backend needs uv on the PATH: https://docs.astral.sh/uv/getting-started/installation/");
+  }
 }
 
 // 1. Where to put it: an empty or new directory.
@@ -110,6 +144,10 @@ if (!source) {
     if (!latest) fail("couldn't find a template release. Pass --template.");
     version = parseVersion(latest.tag_name);
   }
+  const older = (a, b) => a.localeCompare(b, "en", { numeric: true }) < 0;
+  if (backend && older(version, BACKEND_SINCE)) {
+    fail(`--backend needs template ${BACKEND_SINCE} or later; ${version} doesn't have it.`);
+  }
   tag = `${TAG_PREFIX}${version}`;
 }
 
@@ -147,7 +185,8 @@ if (!existsSync(script)) fail(`the template in ${dir} has no scripts/make-it-you
 const passed = ["name", "description", "url", "style", "preset"].flatMap((key) =>
   flags[key] === undefined ? [] : [`--${key}`, flags[key]],
 );
-if (flags.workspace) passed.push("--workspace");
+if (backend) passed.push("--backend");
+else if (flags.workspace) passed.push("--workspace");
 if (flags.yes) passed.push("--yes");
 const setup = spawnSync(process.execPath, [script, ...passed], { cwd: target, stdio: "inherit" });
 if (setup.status !== 0) {

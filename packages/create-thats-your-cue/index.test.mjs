@@ -2,7 +2,7 @@
 // template, so nothing is downloaded.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -108,4 +108,90 @@ test("refuses --workspace under another package manager", () => {
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /--workspace needs pnpm/);
+});
+
+const pnpmAgent = "pnpm/10.33.2 npm/? node/v24.0.0 linux x64";
+
+// A PATH holding only a uv that works, or nothing at all. The CLI itself runs
+// from process.execPath, so it doesn't need node on the PATH.
+function pathWithUv({ uv = true } = {}) {
+  const dir = tmp();
+  if (uv) {
+    writeFileSync(path.join(dir, "uv"), "#!/bin/sh\necho uv 0.0.0\n");
+    chmodSync(path.join(dir, "uv"), 0o755);
+    writeFileSync(path.join(dir, "uv.cmd"), "@echo uv 0.0.0\r\n");
+  }
+  return { PATH: dir, Path: dir };
+}
+
+test("passes --backend to make-it-yours under pnpm", () => {
+  for (const flag of ["--backend", "--backend=django"]) {
+    const target = path.join(tmp(), "bakery");
+    const result = run([flag, "--yes", target], {
+      CREATE_TYC_SOURCE: fakeTemplate(),
+      npm_config_user_agent: pnpmAgent,
+      ...pathWithUv(),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const args = JSON.parse(readFileSync(path.join(target, "args.json"), "utf8"));
+    assert.deepEqual(args, ["--backend", "--yes"]);
+  }
+});
+
+test("passes --backend alone when --workspace is given too", () => {
+  const target = path.join(tmp(), "bakery");
+  const result = run(["--workspace", "--backend", "--yes", target], {
+    CREATE_TYC_SOURCE: fakeTemplate(),
+    npm_config_user_agent: pnpmAgent,
+    ...pathWithUv(),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const args = JSON.parse(readFileSync(path.join(target, "args.json"), "utf8"));
+  assert.deepEqual(args, ["--backend", "--yes"]);
+});
+
+test("refuses --backend under another package manager, as it implies a workspace", () => {
+  for (const agent of ["npm/11.0.0 node/v24.0.0 linux x64", "yarn/4.9.0", "bun/1.3.0"]) {
+    const result = run(["--backend", "--yes", path.join(tmp(), "app")], {
+      CREATE_TYC_SOURCE: fakeTemplate(),
+      npm_config_user_agent: agent,
+      ...pathWithUv(),
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /--backend needs pnpm/);
+  }
+});
+
+test("refuses --backend without uv", () => {
+  const target = path.join(tmp(), "app");
+  const result = run(["--backend", "--yes", target], {
+    CREATE_TYC_SOURCE: fakeTemplate(),
+    npm_config_user_agent: pnpmAgent,
+    ...pathWithUv({ uv: false }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--backend needs uv/);
+  assert.throws(() => readFileSync(path.join(target, "package.json")));
+});
+
+test("refuses a backend the template doesn't have", () => {
+  const result = run(["--backend=rails", "--yes", path.join(tmp(), "app")], {
+    CREATE_TYC_SOURCE: fakeTemplate(),
+    npm_config_user_agent: pnpmAgent,
+    ...pathWithUv(),
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--backend=rails isn't a backend/);
+});
+
+test("refuses --backend with a template older than 0.4.0, before downloading", () => {
+  const target = path.join(tmp(), "app");
+  const result = run(["--template", "0.3.0", "--backend", "--yes", target], {
+    npm_config_user_agent: pnpmAgent,
+    ...pathWithUv(),
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--backend needs template 0\.4\.0 or later; 0\.3\.0/);
+  assert.doesNotMatch(result.stdout, /Downloading/);
+  assert.throws(() => readFileSync(path.join(target, "package.json")));
 });

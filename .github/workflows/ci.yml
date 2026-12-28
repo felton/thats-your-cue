@@ -237,7 +237,8 @@ jobs:
   create-from-release:
     # This commit's CLI against GitHub, the way users run it: finds the latest
     # template-v… release, downloads the repo tarball and copies its template/
-    # folder. Fails until the first template release exists.
+    # folder. Fails until the first template release exists. Then the same
+    # with --backend.
     name: Create from the latest release (${{ matrix.os }})
     strategy:
       matrix:
@@ -262,6 +263,28 @@ jobs:
           grep -q '"name": "ci-site"' package.json
           # The skill links resolve. Node's stat follows Windows symlinks too.
           node -e 'require("fs").statSync(".claude/skills/shadcn/SKILL.md")'
+      # The same with --backend, which needs pnpm and uv on the PATH. The
+      # project is installed, checked and built too, so a template release
+      # whose backend doesn't build on a fresh copy fails here.
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: template/package.json
+      - uses: astral-sh/setup-uv@v8.0.0
+      - run: node packages/create-thats-your-cue/index.mjs ${{ runner.temp }}/backend-app --name "CI Backend" --backend --yes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Check the backend project
+        shell: bash
+        working-directory: ${{ runner.temp }}/backend-app
+        run: |
+          test -f backend/manage.py
+          test -d apps/web
+          grep -q "  - backend" pnpm-workspace.yaml
+          test ! -e scripts/make-it-yours.mjs
+          pnpm install --frozen-lockfile
+          pnpm check
+          pnpm build
+          test -f apps/web/build/client/index.html
 
   actionlint:
     # Lints this repo's workflows and the template's, which only run in
