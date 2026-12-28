@@ -30,6 +30,19 @@ updates:
       tooling:
         dependency-type: development
 
+  # The Django backend that the template's django skill copies into projects.
+  - package-ecosystem: uv
+    directory: /template/.agents/skills/django/backend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: fix
+      prefix-development: chore
+      include: scope
+    groups:
+      python:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directories: ["/", "/template"]
     schedule:

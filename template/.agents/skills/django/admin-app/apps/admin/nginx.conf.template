@@ -1,0 +1,34 @@
+# The scheme the browser used: the platform's proxy in front sends it as
+# X-Forwarded-Proto. Without one, the scheme of this request.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    "" $scheme;
+}
+
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    # The API goes to Django, so the browser sees one origin: no CORS, and the
+    # session cookie belongs to this address.
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        # This app's address, port included. Django checks it against
+        # ALLOWED_HOSTS, and its CSRF check compares it with the browser's Origin.
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # With https in front, Django sees https and doesn't redirect to it again.
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+    }
+
+    # Hashed file names, so they never change.
+    location /assets/ {
+        expires max;
+        try_files $uri =404;
+    }
+
+    # Any other path is a route in the app: index.html renders it.
+    location / {
+        try_files $uri /index.html;
+    }
+}

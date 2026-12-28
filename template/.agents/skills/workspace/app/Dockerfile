@@ -23,7 +23,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline --store-dir /pnpm/store \
-      --filter "./${APP}..."
+      --filter "{./${APP}}..."
 RUN pnpm --filter "./${APP}" build
 
 # Production dependencies only, for the app and the workspace packages it uses
@@ -35,7 +35,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline --prod --store-dir /pnpm/store \
-      --filter "./${APP}..."
+      --filter "{./${APP}}..."
 
 # Runtime: no pnpm needed, `npm run` just executes the "start" script. The
 # workspace keeps its layout, because the app's node_modules links into the

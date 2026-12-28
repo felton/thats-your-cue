@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm version comes from the "packageManager" field in the root package.json
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # uv installs Python from backend/.python-version for the backend's check.
+      - uses: astral-sh/setup-uv@v8.0.0
+      - run: pnpm install --frozen-lockfile
+      # Every app's and package's check and build
+      - run: pnpm check
+      - run: pnpm build
+      # Django's deploy check, with production settings. The key is a dummy, only for the check.
+      - name: Django deploy check
+        run: pnpm --filter ./backend check:deploy
+        env:
+          DEBUG: "false"
+          SECRET_KEY: ci-only-0f3b9c7e5a1d4f8b2e6c9a7d3f1b5e8c4a2d6f9b7e3c1a5d8f2b
+          SECURE_HSTS_SECONDS: "31536000"

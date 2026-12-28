@@ -1,0 +1,46 @@
+# The app plus Postgres: `docker compose up --build`, then open http://localhost:8000.
+# Create a login with: docker compose exec app python manage.py createsuperuser
+services:
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgres://app:app@db:5432/app
+      SECRET_KEY: ${SECRET_KEY:-compose-only-change-me}
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: http://localhost:8000
+      # Plain http on localhost. Leave these out behind https.
+      SECURE_COOKIES: "false"
+      SECURE_SSL_REDIRECT: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://localhost:8000/api/ready')
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

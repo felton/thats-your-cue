@@ -45,8 +45,10 @@ If a step fails partway, `git status` shows what moved. `git checkout . && git c
 
 Use this for a second app that is built and deployed on its own, such as an admin site.
 
+With the Django backend (`backend/` exists), follow "Add another frontend" in `.agents/skills/django/SKILL.md` instead: the app shares the backend's API client and login.
+
 1. Create `apps/<name>` with its own `package.json` and `dev`, `build` and `check` scripts. `pnpm build` and `pnpm check` at the root pick it up.
-2. Copy `apps/web/Dockerfile` to `apps/<name>/Dockerfile` and change `ARG APP=apps/web` to `ARG APP=apps/<name>`. Change the last stage if the app doesn't start with `npm run start` on port 3000. Build it from the root: `docker build -f apps/<name>/Dockerfile .`
+2. Copy `.agents/skills/workspace/app/Dockerfile` to `apps/<name>/Dockerfile` and change `ARG APP=apps/web` to `ARG APP=apps/<name>`. Change the last stage if the app doesn't start with `npm run start` on port 3000. Build it from the root: `docker build -f apps/<name>/Dockerfile .`
 3. Add `apps/<name>` to `packages` in `release-please-config.json`, with `"release-type": "node"` and `"component": "<name>"`, and to `.release-please-manifest.json` at `0.1.0`. Its tags are then `<name>-vX.Y.Z`. Once a second app is released, set `"include-component-in-tag": true` on `apps/web` too, so the two apps' tags can't clash.
 4. To run its dev server from the root, add a script to the root `package.json`, such as `"dev:admin": "pnpm --filter ./apps/admin dev"`.
 

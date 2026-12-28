@@ -1,0 +1,46 @@
+[project]
+name = "backend"
+version = "0.1.0"
+description = "Django + Django Ninja backend"
+requires-python = ">=3.14"
+dependencies = [
+    "dj-database-url>=3.1.2",
+    "django>=6.1.4,<6.2",
+    "django-ninja>=1.8.0",
+    "uvicorn>=0.55.0",
+    "whitenoise>=6.12.0",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.3.9"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    "pytest-django>=4.14.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Django writes migrations, with its own long help texts.
+"**/migrations/*" = ["E501"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+testpaths = ["apps", "tests"]
+addopts = "-q"
+filterwarnings = [
+    # collectstatic hasn't run in tests, so there is no STATIC_ROOT yet.
+    "ignore:No directory at:UserWarning",
+]
