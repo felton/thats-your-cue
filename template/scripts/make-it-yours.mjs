@@ -198,9 +198,9 @@ writeFileSync(
     description,
     `## Getting started\n\n\`\`\`bash\n${pm} install\n${run} dev\n\`\`\``,
     backend &&
-      `The Django backend is in \`backend/\`. Set up its database and a login, then run it next to \`${run} dev\`:\n\n\`\`\`bash\nuv --directory backend run manage.py migrate\nuv --directory backend run manage.py createsuperuser\npnpm dev:backend\n\`\`\``,
+      `The Django backend is in \`backend/\`. \`pnpm dev\` runs it with the site. For a local login, \`admin\` / \`admin\`:\n\n\`\`\`bash\npnpm dev:user\n\`\`\``,
     flags.workspace &&
-      "This is a pnpm workspace. The site is in `apps/web`: run the scripts below there, or from the root with `pnpm --filter ./apps/web <script>`. `pnpm dev`, `pnpm build`, `pnpm check` and `pnpm fmt` also work from the root.",
+      "This is a pnpm workspace. The site is in `apps/web`: run the scripts below there, or from the root with `pnpm --filter ./apps/web <script>`. `pnpm dev`, `pnpm build`, `pnpm check` and `pnpm fmt` also work from the root. `pnpm restyle` works only there, and changes every app.",
     scripts,
     `Built from [That's your cue](https://felton.github.io/thats-your-cue/) v${templateVersion}.`,
   ]
@@ -237,11 +237,12 @@ if (backend) {
 const app = flags.workspace ? "apps/web/" : "";
 const appRun = flags.workspace ? "pnpm --filter ./apps/web" : run;
 
+// A workspace restyles packages/ui from the root.
 const restyle = preset
-  ? `${appRun} restyle --preset ${preset} && `
+  ? `${run} restyle --preset ${preset} && `
   : style === templateStyle
     ? ""
-    : `${appRun} restyle ${style} && `;
+    : `${run} restyle ${style} && `;
 
 console.log(`
 ${name} is yours (from thats-your-cue v${templateVersion})${backend ? ", as a pnpm workspace with a Django backend" : flags.workspace ? ", as a pnpm workspace" : ""}.
@@ -250,10 +251,8 @@ Next:
   ${pm} install && ${restyle}${run} dev${
     backend
       ? `
-  - Set up the database and a login, then run Django next to the site:
-    uv --directory backend run manage.py migrate
-    uv --directory backend run manage.py createsuperuser
-    pnpm dev:backend, then open http://localhost:5173/login`
+  - pnpm dev runs Django too. For a local login, admin / admin, run pnpm dev:user,
+    then open http://localhost:5173/login`
       : ""
   }
   - Swap the hero image and its credit in ${app}app/welcome/welcome.tsx

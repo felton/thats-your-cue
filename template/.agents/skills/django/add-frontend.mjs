@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Adds another frontend to a project with the Django backend: a second SPA in
 // apps/<name>, deployed on its own address. Run it from the project root:
-//   node .agents/skills/django/add-frontend.mjs admin
-//   node .agents/skills/django/add-frontend.mjs admin --staff
+//   pnpm add:frontend admin
+//   pnpm add:frontend admin --staff
 // --staff also adds example pages for staff, with their API endpoints and tests.
 // See SKILL.md next to it.
 //
@@ -33,7 +33,7 @@ const unknown = args.filter((arg) => arg.startsWith("--") && arg !== "--staff");
 const name = names[0];
 if (names.length !== 1 || unknown.length > 0 || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name)) {
   console.error(
-    "Usage: node .agents/skills/django/add-frontend.mjs <name> [--staff]\n" +
+    "Usage: pnpm add:frontend <name> [--staff]\n" +
       "The name is the folder in apps/: lowercase letters, digits and dashes, such as admin.",
   );
   process.exit(1);
@@ -68,6 +68,11 @@ if (!existsSync("packages/api/package.json")) {
   );
 }
 
+if (!existsSync("packages/ui/package.json"))
+  problems.push(
+    "packages/ui, the shared components and theme, is missing. Run this first, and commit: node .agents/skills/workspace/shared-ui.mjs",
+  );
+
 const rootPkg = readJson("package.json");
 const devScript = `dev:${name}`;
 if (rootPkg.scripts?.[devScript])
@@ -76,10 +81,10 @@ if (rootPkg.scripts?.[devScript])
 // The new app starts as a copy of the site, so the site's files must still look
 // the way the edits below expect.
 const vite = read(path.join(WEB, "vite.config.ts"));
-const HOST = '    host: "127.0.0.1",\n';
+const PORT = "    port: 5173,\n";
 const PROXY =
   /( *\/\/ "\/admin" without its slash[^\n]*\n)?    proxy: \{\n      "\/api": backend,\n      "\/admin": backend,\n      "\/static": backend,\n    \},\n/;
-if (!vite.includes(HOST) || !PROXY.test(vite) || /\bport\s*:/.test(vite))
+if (!vite.includes(PORT) || !PROXY.test(vite))
   problems.push(`${WEB}/vite.config.ts no longer has the server block that add.mjs wrote.`);
 
 const site = read(path.join(WEB, "app/lib/site.ts"));
@@ -175,7 +180,10 @@ writeFileSync(
 writeFileSync(
   app("vite.config.ts"),
   vite
-    .replace(HOST, `${HOST}    port: ${port},\n    strictPort: true,\n`)
+    .replace(PORT, `    port: ${port},\n`)
+    .replaceAll("dev:web", devScript)
+    .replaceAll("localhost:5173", `localhost:${port}`)
+    .replaceAll("127.0.0.1:5173", `127.0.0.1:${port}`)
     .replace(PROXY, '    proxy: {\n      "/api": backend,\n    },\n'),
 );
 
@@ -238,17 +246,48 @@ if (existsSync("release-please-config.json") && existsSync(".release-please-mani
   });
 }
 
+// Compose: its image next to Django's, on the port after 8000 that matches its dev port.
+const composePort = port - 5173 + 8000;
+let compose = read("docker-compose.yml");
+const COMPOSE_DB = "\n  db:\n    image: postgres";
+const COMPOSE_ORIGINS = /^( *CSRF_TRUSTED_ORIGINS: http:\/\/localhost:8000\S*)$/m;
+const inCompose =
+  compose.includes(COMPOSE_DB) &&
+  COMPOSE_ORIGINS.test(compose) &&
+  compose.includes("\n  app:\n") &&
+  !compose.includes(`\n  ${name}:\n`);
+if (inCompose) {
+  compose = compose
+    .replace(COMPOSE_ORIGINS, `$1,http://localhost:${composePort}`)
+    .replace(
+      COMPOSE_DB,
+      `
+  ${name}:
+    build:
+      context: .
+      dockerfile: apps/${name}/Dockerfile
+    ports:
+      - "${composePort}:80"
+    environment:
+      BACKEND_URL: http://app:8000
+    depends_on:
+      app:
+        condition: service_healthy
+${COMPOSE_DB}`,
+    );
+  writeFileSync("docker-compose.yml", compose);
+}
+
 // The lockfile gets the new app's entry. Every version stays.
-const lock = spawnSync("pnpm", ["install", "--lockfile-only", "--ignore-scripts", "--silent"], {
-  stdio: "inherit",
-  shell: process.platform === "win32",
-});
-if (lock.status !== 0) console.log("\nThe lockfile couldn't be updated. pnpm install updates it.");
+const pnpm = (...args) =>
+  spawnSync("pnpm", args, { stdio: "inherit", shell: process.platform === "win32" }).status === 0;
+const steps = [["install", "--no-frozen-lockfile"], ...(staff ? [["api:types"]] : []), ["check"]];
+const failed = steps.find((step) => !pnpm(...step));
 
 console.log(`
 The ${name} frontend is in apps/${name}, on the same backend and login as the site.
-
+${failed ? `\n\`pnpm ${failed[0]}\` failed: see above. Fix it, then run: pnpm install${staff ? " && pnpm api:types" : ""} && pnpm check\n` : ""}${inCompose ? "" : "\ndocker-compose.yml doesn't look like the template's, so the app isn't in it.\n"}
 Next:
-  pnpm install${staff ? " && pnpm api:types" : ""} && pnpm check
-  pnpm dev:backend   (and pnpm ${devScript} in another terminal), then open http://localhost:${port}
+  pnpm dev, then open http://localhost:${port}
 `);
+if (failed) process.exit(1);
