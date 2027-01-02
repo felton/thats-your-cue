@@ -14,6 +14,7 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmdirSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -162,6 +163,9 @@ export function shareUi(root) {
   for (const [from, to] of moves) {
     mkdirSync(path.dirname(inUi(to)), { recursive: true });
     renameSync(inApp(from), inUi(to));
+    // Git ignores an empty folder, but it still shows up in an editor.
+    const folder = path.dirname(inApp(from));
+    if (readdirSync(folder).length === 0) rmdirSync(folder);
   }
   mkdirSync(inUi("src/styles"), { recursive: true });
   const css = read(inApp("app/app.css"));
