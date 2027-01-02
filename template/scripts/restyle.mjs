@@ -14,8 +14,11 @@
 // icons. --preset runs `shadcn apply`, which rewrites the theme in app/app.css
 // as well as the components. --only theme,font changes colors and fonts but
 // leaves the components alone. Both need the network and installed dependencies.
+//
+// In a pnpm workspace this script is in packages/ui/scripts, runs from the repo
+// root, and changes packages/ui, so every app gets the new look.
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -29,7 +32,21 @@ const STYLES = {
   rhea: "Luma, but more compact.",
   sera: "Editorial and typographic.",
 };
-const UI_DIR = "app/components/ui";
+const SHARED = "packages/ui";
+const workspace = existsSync(path.join(SHARED, "components.json"));
+const UI_DIR = workspace ? `${SHARED}/src/components` : "app/components/ui";
+const CSS = workspace ? `${SHARED}/src/styles/globals.css` : "app/app.css";
+// Every app that uses the shared components. Their components.json files name
+// the style too, so they have to agree with the package's.
+const apps = workspace
+  ? readdirSync("apps")
+      .map((name) => path.join("apps", name))
+      .filter((app) => existsSync(path.join(app, "components.json")))
+  : ["."];
+if (apps.length === 0) {
+  console.error("restyle: no app in apps/ has a components.json.");
+  process.exit(1);
+}
 // The template's own preset: Lyra, neutral grays, indigo accent, Lucide icons,
 // Inter for text and Noto Sans for headings. `--reset` applies it.
 const TEMPLATE_PRESET = "bdyfZVVvU";
@@ -73,11 +90,12 @@ if (flags.help) {
 
 // npx works under every package manager. On Windows it's a .cmd script,
 // which spawn can only start through a shell.
-const npx = (args) =>
-  spawnSync("npx", args, { stdio: "inherit", shell: process.platform === "win32" }).status === 0;
+const npx = (args, cwd = ".") =>
+  spawnSync("npx", args, { cwd, stdio: "inherit", shell: process.platform === "win32" }).status ===
+  0;
 // The registry's files aren't in this project's format, and shadcn also
 // rewrites files outside app/components/ui (app/lib/utils.ts, for one).
-const format = () => npx(["oxfmt"]);
+const format = () => npx(["oxfmt"], workspace ? SHARED : ".");
 // `shadcn apply` adds "use client" to some components even with rsc: false.
 // This app has no React Server Components, so the line means nothing here.
 const stripUseClient = () => {
@@ -89,6 +107,10 @@ const stripUseClient = () => {
     if (stripped !== source) writeFileSync(target, stripped);
   }
 };
+
+const readConfig = (dir) => JSON.parse(readFileSync(path.join(dir, "components.json"), "utf8"));
+const writeConfig = (dir, config) =>
+  writeFileSync(path.join(dir, "components.json"), JSON.stringify(config, null, 2) + "\n");
 
 const preset = flags.reset ? TEMPLATE_PRESET : flags.preset;
 if (preset !== undefined) {
@@ -102,11 +124,29 @@ if (preset !== undefined) {
   }
   const only = flags.only ? ["--only", flags.only] : [];
   console.log(`Applying preset ${preset}${flags.only ? ` (${flags.only} only)` : ""}…`);
-  if (!npx(["--yes", "shadcn@latest", "apply", preset, ...only, "--yes"])) {
+  // In a workspace it has to run in an app: shadcn needs a framework there, and
+  // follows the app's components.json to packages/ui.
+  const [app, ...otherApps] = apps;
+  const utils = path.join(app, "app/lib/utils.ts");
+  const hadUtils = existsSync(utils);
+  if (!npx(["--yes", "shadcn@latest", "apply", preset, ...only, "--yes"], app)) {
     fail(
       "shadcn couldn't apply the preset. Files it already changed are in your working tree;\n" +
         "  git restore . undoes them.",
     );
+  }
+  if (workspace) {
+    // shadcn adds a copy of cn to the app, which imports the package's.
+    if (!hadUtils) rmSync(utils, { force: true });
+    const { aliases: _aliases, tailwind, ...look } = readConfig(app);
+    for (const other of otherApps) {
+      const config = readConfig(other);
+      writeConfig(other, {
+        ...config,
+        ...look,
+        tailwind: { ...tailwind, css: config.tailwind.css },
+      });
+    }
   }
   stripUseClient();
   format();
@@ -127,7 +167,7 @@ if (!(style in STYLES)) fail(`"${style}" isn't a shadcn style. Pick one of:\n${l
 
 let config;
 try {
-  config = JSON.parse(readFileSync("components.json", "utf8"));
+  config = readConfig(workspace ? SHARED : ".");
 } catch {
   fail("run this from the project root, where components.json is.");
 }
@@ -144,13 +184,20 @@ const components = readdirSync(UI_DIR)
   .map((file) => file.slice(0, -".tsx".length));
 if (components.length === 0) fail(`no components found in ${UI_DIR}.`);
 
-config.style = `${base}-${style}`;
-writeFileSync("components.json", JSON.stringify(config, null, 2) + "\n");
+const setStyle = (style) => {
+  for (const dir of workspace ? [SHARED, ...apps] : ["."])
+    writeConfig(dir, { ...readConfig(dir), style });
+};
+setStyle(`${base}-${style}`);
 
 console.log(`Switching ${base}-${current} → ${base}-${style} (${components.length} components)…`);
-if (!npx(["--yes", "shadcn@latest", "add", ...components, "--overwrite", "--yes"])) {
-  config.style = `${base}-${current}`;
-  writeFileSync("components.json", JSON.stringify(config, null, 2) + "\n");
+if (
+  !npx(
+    ["--yes", "shadcn@latest", "add", ...components, "--overwrite", "--yes"],
+    workspace ? SHARED : ".",
+  )
+) {
+  setStyle(config.style);
   fail(
     `shadcn couldn't reinstall the components, so components.json is back to ${base}-${current}.\n` +
       `  Files it already rewrote are in your working tree; git restore ${UI_DIR} undoes them.`,
@@ -159,5 +206,5 @@ if (!npx(["--yes", "shadcn@latest", "add", ...components, "--overwrite", "--yes"
 format();
 
 console.log(`
-Now ${base}-${style}. Colors, fonts and app/app.css are unchanged.
+Now ${base}-${style}${workspace ? `, in ${apps.join(", ")}` : ""}. Colors, fonts and ${CSS} are unchanged.
 Components you edited by hand were overwritten: check the diff before committing.`);

@@ -2,8 +2,14 @@ import { api, requireUser } from "@workspace/api";
 import { LogOut } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 
-import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
+import { Button } from "@workspace/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card";
 import type { Route } from "./+types/account";
 
 // An example of a page that needs a login and shows data from the API. Copy this pattern for

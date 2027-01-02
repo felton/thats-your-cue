@@ -1,8 +1,14 @@
 import { api, requireUser } from "@workspace/api";
 import { Form, Link, useNavigation } from "react-router";
 
-import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
+import { Button } from "@workspace/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card";
 import { apiError, writeError } from "~/lib/staff";
 import type { Route } from "./+types/user";
 

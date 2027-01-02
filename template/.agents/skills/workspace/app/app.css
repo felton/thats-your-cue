@@ -1,0 +1,11 @@
+/* The theme and the components' styles, shared by every app. */
+@import "@workspace/ui/globals.css";
+
+/* To change a color for this app only, override its token here, such as:
+:root {
+  --primary: oklch(0.55 0.2 145);
+}
+.dark {
+  --primary: oklch(0.7 0.18 145);
+}
+*/
