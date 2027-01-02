@@ -16,6 +16,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+import { shareUi, sharedUiProblems, updateLockfile } from "./shared-ui.mjs";
+
 const APP = "apps/web";
 const skill = import.meta.dirname;
 
@@ -50,6 +52,11 @@ if (!existsSync("package.json") || !existsSync(path.join(".agents", "skills", "w
 }
 if (existsSync("scripts/make-it-yours.mjs")) {
   fail("run make-it-yours first: pnpm make-it-yours --workspace.");
+}
+
+const problems = sharedUiProblems(".");
+if (problems.length > 0) {
+  fail(`nothing was changed, because:\n\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
 }
 
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
@@ -114,11 +121,19 @@ for (const file of ["release-please-config.json", ".release-please-manifest.json
   }
 }
 
+// 6. The components and the theme move to packages/ui, for every app to share.
+// add.mjs updates the lockfile itself, after adding more packages.
+shareUi(APP);
+if (!process.argv.includes("--no-lockfile") && !updateLockfile()) {
+  console.log("The lockfile couldn't be updated (offline?). Run pnpm install to update it.");
+}
+
 if (!process.argv.includes("--quiet")) console.log(`
 This project is now a pnpm workspace, with the app in ${APP}.
 
 Next:
   pnpm install && pnpm dev
-  - Shared code goes in packages/<name>; see packages/README.md
+  - The components and the theme are in packages/ui, shared by every app
+  - Other shared code goes in packages/<name>; see packages/README.md
   - Build the image from the root: docker build -f ${APP}/Dockerfile .
 `);

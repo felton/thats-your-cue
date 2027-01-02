@@ -15,6 +15,8 @@ The repo behind **That's your cue**, a Vite starter. Users only ever get `templa
 
 `pnpm check` at the root checks every folder: the template's and docs' `check`, and the CLI's tests. **It must pass before a task is done.** Each folder also works on its own: `cd template && pnpm check`.
 
+`pnpm try` makes a scratch project from the working tree's `template/`, uncommitted changes included, and installs it: `pnpm try --workspace`, or `pnpm try --backend --staff admin` for Django and an admin app. Pass a directory to choose where. CI's fresh-project jobs run the same script, `scripts/try.mjs`, so use it in a PR's test steps.
+
 There is no pnpm workspace. `template/` and `docs/` each have their own `pnpm-lock.yaml`, which derived projects need (a workspace shares one root lockfile unless `shared-workspace-lockfile: false` is set), and the packages have no dependencies. Add `pnpm-workspace.yaml` only when the packages share code.
 
 The pnpm version is pinned once, in `packageManager` in `template/package.json`. Dependabot doesn't bump it: upgrade it there by hand, and `pnpm sync:template` copies it to `docs/`.

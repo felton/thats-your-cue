@@ -18,6 +18,7 @@ An existing project, from its root, with every change committed:
 ```bash
 node .agents/skills/django/add.mjs
 pnpm install
+pnpm fmt
 pnpm check
 ```
 
@@ -31,13 +32,13 @@ pnpm check
 
 When it passes, it does this:
 
-1. Makes the project a workspace with `.agents/skills/workspace/convert.mjs`, if it isn't one. The site moves to `apps/web`.
+1. Makes the project a workspace with `.agents/skills/workspace/convert.mjs`, if it isn't one. The site moves to `apps/web`, and its components and theme to `packages/ui`.
 2. Copies `backend/` and `packages/api`, the typed API client every frontend shares, from this folder to the root. Adds `backend` to `pnpm-workspace.yaml`, so `pnpm check` runs its ruff, migrations check and pytest.
 3. Copies `web/` into `apps/web`: the `login` and `account` pages, which it registers in `app/routes.ts` after the project's own routes.
 4. Makes the site SPA-only (`ssr: false`), because Django serves its build. Removes the `start`, `build:spa` and `preview:spa` scripts.
-5. Adds to `apps/web/vite.config.ts`: `envDir: "../.."`, so the site reads the root `.env` like Django, and a dev server proxy that forwards `/api`, `/admin` and `/static` to Django.
+5. Adds to `apps/web/vite.config.ts`: `envDir: "../.."`, so the site reads the root `.env` like Django, a fixed port (5173), and a dev server proxy that forwards `/api`, `/admin` and `/static` to Django.
 6. Adds `@workspace/api` (`packages/api`) to the site's dependencies.
-7. At the root: `dev:backend` and `api:types` scripts, `.env.example`, `docker-compose.yml`, the backend's entries in `.gitignore` and `.dockerignore`, the uv setup and Django's deploy check in `.github/workflows/ci.yml`, and a Backend section in `AGENTS.md`. The site's `AGENTS.md` gets its data, environment and deploy notes changed.
+7. At the root: `dev` for Django and every frontend, `dev:web`, `dev:backend`, `dev:user`, `add:frontend` and `api:types` scripts, `.env.example`, `docker-compose.yml`, the backend's entries in `.gitignore` and `.dockerignore`, the uv setup and Django's deploy check in `.github/workflows/ci.yml`, and a Backend section in `AGENTS.md`. The site's `AGENTS.md` gets its data, environment and deploy notes changed.
 8. Deletes `apps/web/Dockerfile`. The image is `backend/Dockerfile`.
 9. Updates `pnpm-lock.yaml` for the new packages, keeping every other version.
 
@@ -53,19 +54,15 @@ Fix what it lists and run it again, or make the change by hand:
 ## First run
 
 ```bash
-uv --directory backend run manage.py migrate
-uv --directory backend run manage.py createsuperuser
-```
-
-Then run Django and the site side by side, and open `http://localhost:5173/login`:
-
-```bash
-pnpm dev:backend
-```
-
-```bash
+pnpm dev:user
 pnpm dev
 ```
+
+`pnpm dev` runs Django and every frontend. Open `http://localhost:5173/login` and log in as `admin` with the password `admin`. `pnpm dev:user <username> <password>` makes another superuser, or resets a password.
+
+- Both commands migrate the local SQLite file first. With `DATABASE_URL` set, `pnpm dev` leaves migrations to you (`uv --directory backend run manage.py migrate`), and `pnpm dev:user` refuses: use `manage.py createsuperuser` there.
+- `pnpm dev` stays in the foreground. To run one part, use `pnpm dev:backend` or `pnpm dev:web`.
+- The ports are fixed: 8000 for Django, 5173 for the site, and the next ones for further frontends. If one is taken, `pnpm dev` stops.
 
 ## Work on the backend
 
@@ -75,7 +72,7 @@ backend/
 ├── apps/accounts/   the User model, and session login: GET /api/auth/me, POST /api/auth/login, POST /api/auth/logout
 ├── apps/<feature>/  one Django app per feature. Django apps, not the workspace's apps/
 ├── tests/           pytest, through Django's test client
-├── scripts/         release.sh (migrate, collectstatic), entrypoint.sh (the image's)
+├── scripts/         dev.py and dev_user.py (local work), release.sh (migrate, collectstatic), entrypoint.sh (the image's)
 └── Dockerfile       built from the root: Node builds apps/web, Python runs Django
 packages/api/src/   @workspace/api, shared by every frontend:
 ├── client.ts       api, the typed client. It adds the CSRF header
@@ -101,21 +98,22 @@ packages/api/src/   @workspace/api, shared by every frontend:
 Use this for a second site on the same backend that is deployed on its own address, such as an admin app at `admin.example.com`. From the root, with every change committed:
 
 ```bash
-node .agents/skills/django/add-frontend.mjs admin --staff
-pnpm install && pnpm api:types && pnpm check
+pnpm add:frontend admin --staff
 ```
 
-The name is the folder in `apps/`. `--staff` adds example pages that list and deactivate users, with their staff-only endpoints and tests. Leave it out for a frontend that isn't for staff, and skip `pnpm api:types` then. Like `add.mjs`, the script checks first, and lists what's in the way without changing anything.
+The name is the folder in `apps/`. `--staff` adds example pages that list and deactivate users, with their staff-only endpoints and tests. Leave it out for a frontend that isn't for staff. Like `add.mjs`, the script checks first, and lists what's in the way without changing anything.
 
 It does this:
 
-1. Copies `apps/web` to `apps/<name>`, so the new app starts with the site's look and components. It leaves out the site's pages, and adds a home page that needs a login next to the login page. `app/lib/site.ts` gets the app's own name.
+1. Copies `apps/web` to `apps/<name>`, without what's in `packages/ui`, which both share. It leaves out the site's pages, and adds a home page that needs a login next to the login page. `app/lib/site.ts` gets the app's own name.
 2. Gives its dev server the next free port from 5174, and a proxy for `/api` only. Django's admin stays on the site's dev server.
 3. Writes its `Dockerfile` and `nginx.conf.template`.
 4. Adds a `dev:<name>` script to the root `package.json`, and the app to release-please, with tags like `<name>-v0.2.0`.
-5. With `--staff`: adds `backend/apps/accounts/staff.py`, mounted at `/api/staff`, its tests, and the pages at `/users`.
+5. Adds it to `docker-compose.yml`, on port 8001 for the first, 8002 for the second, and so on.
+6. With `--staff`: adds `backend/apps/accounts/staff.py`, mounted at `/api/staff`, its tests, and the pages at `/users`.
+7. Installs, regenerates the API types with `--staff`, and runs `pnpm check`.
 
-Run `pnpm dev:backend` and `pnpm dev:<name>`, and open the address the script printed. A `createsuperuser` account is staff.
+`pnpm dev` runs it with the rest. Open the address the script printed. A `pnpm dev:user` account is staff.
 
 In dev, Django trusts the origins of ports 5173 to 5182 for its CSRF check. If the root `.env` sets `CSRF_TRUSTED_ORIGINS`, that replaces the default, so logging in to the new app answers 403 until its origin is in the list.
 
@@ -137,12 +135,28 @@ docker build -f apps/admin/Dockerfile -t admin .
 
 ### A project from template 0.4.0
 
-There the API client is in `apps/web/app/lib/api`, and Django trusts only port 5173 in dev. Before the first `add-frontend.mjs`, from the root of that project, with this version of the skill in `.agents/skills/django`:
+There the components and the API client are in `apps/web`, and the root has fewer scripts. Move it to the current layout before the first `pnpm add:frontend`. Start with every change committed, run everything from the project's root, and commit after each step.
 
-1. Move the client to `packages/api`, and point the site at it:
+1. Make a fresh project to copy from, and take its skills and its `restyle` script:
 
    ```bash
-   mkdir -p packages && cp -R .agents/skills/django/packages/api packages/ && git mv -f apps/web/app/lib/api/client.ts apps/web/app/lib/api/openapi.json apps/web/app/lib/api/schema.d.ts packages/api/src/ && git rm -q apps/web/app/lib/auth.ts
+   pnpm create thats-your-cue ../fresh --backend --yes
+   ```
+
+   ```bash
+   cp -R ../fresh/.agents/skills/workspace ../fresh/.agents/skills/django .agents/skills/ && cp ../fresh/packages/ui/scripts/restyle.mjs apps/web/scripts/restyle.mjs
+   ```
+
+2. Move the components and the theme to `packages/ui`:
+
+   ```bash
+   node .agents/skills/workspace/shared-ui.mjs
+   ```
+
+3. Move the API client to `packages/api`:
+
+   ```bash
+   cp -R .agents/skills/django/packages/api packages/ && git mv -f apps/web/app/lib/api/client.ts apps/web/app/lib/api/openapi.json apps/web/app/lib/api/schema.d.ts packages/api/src/ && git rm -q apps/web/app/lib/auth.ts
    ```
 
    ```bash
@@ -153,8 +167,17 @@ There the API client is in `apps/web/app/lib/api`, and Django trusts only port 5
    pnpm --filter ./apps/web remove openapi-fetch openapi-typescript && pnpm --filter ./apps/web add "@workspace/api@workspace:*"
    ```
 
-2. Copy the `api:types` script from this folder's `backend/package.json`, the paths from its `backend/tests/test_openapi.py`, and `DEV_ORIGINS` and `CSRF_TRUSTED_ORIGINS` from its `backend/config/settings.py`. In `apps/web/.oxfmtrc.json`, delete the two `app/lib/api/…` entries. In `apps/web/AGENTS.md`, the client and `requireUser` now come from `@workspace/api`.
-3. Run `pnpm install && pnpm api:types && pnpm fmt && pnpm check`, and commit.
+   In `apps/web/.oxfmtrc.json`, delete the two `app/lib/api/…` entries. In `apps/web/AGENTS.md`, the client and `requireUser` now come from `@workspace/api`.
+
+4. Update the backend's dev scripts:
+
+   ```bash
+   cp ../fresh/backend/scripts/dev.py ../fresh/backend/scripts/dev_user.py backend/scripts/ && cp ../fresh/backend/tests/test_openapi.py backend/tests/
+   ```
+
+   Copy the `dev`, `dev:user` and `api:types` scripts from `../fresh/backend/package.json`, and `DEV_ORIGINS` and `CSRF_TRUSTED_ORIGINS` from `../fresh/backend/config/settings.py`. From `../fresh/package.json`, copy `dev` and the root scripts this project doesn't have. From `../fresh/apps/web/vite.config.ts`, copy `port` and `strictPort`. From `../fresh/AGENTS.md`, copy the command tables.
+
+5. Run `pnpm install && pnpm api:types && pnpm fmt && pnpm check`, commit, and delete `../fresh`.
 
 ## Settings
 

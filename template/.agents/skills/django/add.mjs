@@ -23,6 +23,8 @@ import {
 } from "node:fs";
 import path from "node:path";
 
+import { shareUi, sharedUiProblems } from "../workspace/shared-ui.mjs";
+
 const APP = "apps/web";
 const skill = import.meta.dirname;
 const from = (...parts) => path.join(skill, ...parts);
@@ -99,6 +101,11 @@ if (!newProject) {
 for (const dir of ["backend", "packages/api"]) {
   if (existsSync(dir)) problems.push(`${dir}/ exists already.`);
 }
+
+// The login and account pages use the shared components. A workspace from
+// before packages/ui existed gets it now. convert.mjs does it for a new one.
+const shareFirst = workspace && !existsSync("packages/ui");
+if (shareFirst && existsSync(inApp("package.json"))) problems.push(...sharedUiProblems(APP));
 
 // The files this script edits must still look the way it expects.
 const vitePath = inApp("vite.config.ts");
@@ -227,12 +234,13 @@ function splitTopLevel(list) {
 // A workspace first: the app moves to apps/web.
 if (!workspace) {
   const convert = path.join(".agents", "skills", "workspace", "convert.mjs");
-  const result = spawnSync(process.execPath, [convert, "--quiet"], { stdio: "inherit" });
+  const result = spawnSync(process.execPath, [convert, "--quiet", "--no-lockfile"], { stdio: "inherit" });
   if (result.status !== 0) {
     console.error("django: couldn't make the workspace. `git status` shows what moved.");
     process.exit(1);
   }
 }
+if (shareFirst) shareUi(APP);
 const web = (...parts) => path.join(APP, ...parts);
 
 // The backend, as a workspace package.
@@ -313,8 +321,11 @@ export default defineConfig(`,
   server: {
     // Listen on IPv4 loopback. The default, "localhost", can bind only to IPv6
     // (::1) on macOS, so http://127.0.0.1:5173 would refuse to connect. Browsers
-    // still reach http://localhost:5173. Use \`pnpm dev --host\` to open it to your network.
+    // still reach http://localhost:5173. Use \`pnpm dev:web --host\` to open it to your network.
     host: "127.0.0.1",
+    // Fixed, so it can't take another frontend's port. Each app has its own.
+    port: 5173,
+    strictPort: true,
     // "/admin" without its slash goes to Django too, which redirects it to "/admin/".
     proxy: {
       "/api": backend,
@@ -350,7 +361,12 @@ if (!existsSync("docker-compose.yml"))
   const pkg = readJson("package.json");
   pkg.scripts = {
     ...pkg.scripts,
+    // Django and every frontend, each line labeled with where it came from.
+    dev: 'pnpm --parallel --filter "./apps/*" --filter ./backend dev',
+    "dev:web": "pnpm --filter ./apps/web dev",
     "dev:backend": "pnpm --filter ./backend dev",
+    "dev:user": "pnpm --filter ./backend dev:user",
+    "add:frontend": "node .agents/skills/django/add-frontend.mjs",
     "api:types": "pnpm --filter ./backend api:types",
   };
   writeJson("package.json", pkg);
@@ -462,7 +478,6 @@ The Django backend is in backend/, and the site in ${APP} is an SPA that it serv
 ${lockNote}
 Next:
   pnpm install && pnpm check
-  uv --directory backend run manage.py migrate
-  uv --directory backend run manage.py createsuperuser
-  pnpm dev:backend   (and pnpm dev in another terminal), then open http://localhost:5173/login
+  pnpm dev:user   a local login, admin / admin
+  pnpm dev        Django and the site, then open http://localhost:5173/login
 `);

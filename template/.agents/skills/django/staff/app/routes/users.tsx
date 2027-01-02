@@ -1,7 +1,7 @@
 import { api, requireUser } from "@workspace/api";
 import { Link } from "react-router";
 
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { apiError } from "~/lib/staff";
 import type { Route } from "./+types/users";
 

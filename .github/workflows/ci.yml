@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Every PR, so one that's based on another PR's branch gets checked too.
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -45,10 +45,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Export template/ without .git
-        run: |
-          mkdir -p "$RUNNER_TEMP/app"
-          git archive HEAD:template | tar -x -C "$RUNNER_TEMP/app"
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: template/package.json
@@ -57,12 +53,13 @@ jobs:
           node-version-file: template/.nvmrc
           cache: pnpm
           cache-dependency-path: template/pnpm-lock.yaml
-      - name: Make it yours
-        # The way a new project starts: the script runs before install, with
-        # a subpath URL so basename and base are exercised too.
+      # `pnpm try` copies template/ without .git, runs make-it-yours and
+      # installs from the frozen lockfile. A subpath URL exercises basename and
+      # base too.
+      - run: node scripts/try.mjs --url https://example.com/sub "$RUNNER_TEMP/app"
+      - name: It's a project of its own
         working-directory: ${{ runner.temp }}/app
         run: |
-          node scripts/make-it-yours.mjs --name "Test Site" --description "CI" --url https://example.com/sub --yes
           test -f TEMPLATE_VERSION
           test ! -e scripts/make-it-yours.mjs
           test ! -e CHANGELOG.md
@@ -71,10 +68,9 @@ jobs:
           test -f .agents/skills/django/SKILL.md
           test ! -e pnpm-workspace.yaml
           test ! -e backend
-      - name: Install, check and build
+      - name: Check and build
         working-directory: ${{ runner.temp }}/app
         run: |
-          pnpm install --frozen-lockfile
           pnpm check
           pnpm build
 
@@ -86,10 +82,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Export template/ without .git
-        run: |
-          mkdir -p "$RUNNER_TEMP/app"
-          git archive HEAD:template | tar -x -C "$RUNNER_TEMP/app"
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: template/package.json
@@ -98,10 +90,12 @@ jobs:
           node-version-file: template/.nvmrc
           cache: pnpm
           cache-dependency-path: template/pnpm-lock.yaml
-      - name: Make it yours, as a workspace
+      - run: node scripts/try.mjs --workspace "$RUNNER_TEMP/app"
+      - name: The app and the shared UI are in place
         working-directory: ${{ runner.temp }}/app
         run: |
-          pnpm make-it-yours --name "Test Site" --description "CI" --workspace --yes
+          test -f packages/ui/src/components/button.tsx
+          test ! -e apps/web/app/components/ui
           test -f apps/web/TEMPLATE_VERSION
           test -f pnpm-workspace.yaml
           test -f packages/README.md
@@ -110,10 +104,9 @@ jobs:
           test ! -e apps/web/scripts/make-it-yours.mjs
           grep -q '"apps/web": "0.1.0"' .release-please-manifest.json
           grep -q '"packageManager"' package.json
-      - name: Install, check and build
+      - name: Check and build
         working-directory: ${{ runner.temp }}/app
         run: |
-          pnpm install --frozen-lockfile
           pnpm check
           pnpm build
       # A shared package with a dependency of its own, used by the site, so
@@ -156,10 +149,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Export template/ without .git
-        run: |
-          mkdir -p "$RUNNER_TEMP/app"
-          git archive HEAD:template | tar -x -C "$RUNNER_TEMP/app"
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: template/package.json
@@ -169,20 +158,19 @@ jobs:
           cache: pnpm
           cache-dependency-path: template/pnpm-lock.yaml
       - uses: astral-sh/setup-uv@v8.0.0
-      - name: Make it yours, with the backend
+      - run: node scripts/try.mjs --backend "$RUNNER_TEMP/app"
+      - name: The backend is in place
         working-directory: ${{ runner.temp }}/app
         run: |
-          pnpm make-it-yours --name "Test Site" --description "CI" --backend --yes
           test -f backend/manage.py
           grep -q "  - backend" pnpm-workspace.yaml
           grep -q "ssr: false" apps/web/react-router.config.ts
           grep -q 'route("login"' apps/web/app/routes.ts
           test ! -e apps/web/Dockerfile
           grep -q "setup-uv" .github/workflows/ci.yml
-      - name: Install, check and build
+      - name: Check and build
         working-directory: ${{ runner.temp }}/app
         run: |
-          pnpm install --frozen-lockfile
           pnpm check
           pnpm build
           test -f apps/web/build/client/index.html
@@ -206,22 +194,31 @@ jobs:
           curl -fsS http://localhost:8000/login | grep -q '<script'
           docker logs backend-test
           docker stop backend-test
+      # Every dev server at once, and a login without prompts.
+      - name: pnpm dev runs Django and the site
+        working-directory: ${{ runner.temp }}/app
+        run: |
+          pnpm dev:user
+          pnpm dev > dev.log 2>&1 &
+          curl --retry 30 --retry-all-errors --retry-delay 1 -fsS http://localhost:5173/api/health | grep -q '"ok"' || { cat dev.log; exit 1; }
+          curl -fsS -o /dev/null http://localhost:5173/login
+          kill %1
+          rm dev.log
       # Two more frontends: an admin app with the staff example, and a plain one.
+      # add:frontend installs and runs `pnpm check` itself.
       - name: Add frontends
         working-directory: ${{ runner.temp }}/app
         run: |
-          git init -q
           git config user.name CI
           git config user.email ci@example.com
-          git add -A && git commit -qm start
-          node .agents/skills/django/add-frontend.mjs admin --staff
+          pnpm add:frontend admin --staff
           git add -A && git commit -qm admin
-          node .agents/skills/django/add-frontend.mjs portal
+          pnpm add:frontend portal
           grep -q "port: 5174" apps/admin/vite.config.ts
           grep -q "port: 5175" apps/portal/vite.config.ts
+          grep -q '"8002:80"' docker-compose.yml
+          docker compose config -q
           pnpm install --frozen-lockfile
-          pnpm api:types
-          pnpm check
           pnpm build
       - name: The admin image serves the app and forwards the API
         working-directory: ${{ runner.temp }}/app
